@@ -12,7 +12,10 @@ Ensure you have Go 1.22.x or Go 1.26.x installed.
 
 ### 1. Installation
 
-Ensure you have Go 1.22.x or Go 1.26.x installed.
+Ensure you have Go 1.22.x or Go 1.26.x installed, plus **LLVM 18 development
+files**: the prebuilt native library links against `libLLVM-18` through cgo
+(`-L/usr/lib/llvm-18/lib -lLLVM-18`), so both building and running your
+instrumented app need it. On Debian/Ubuntu: `sudo apt install llvm-18-dev g++`.
 
 ```bash
 # Clone the repository (if not already done)
@@ -38,10 +41,12 @@ func main() {
 
 ### 3. Compilation
 
-You **must** compile your application with the following flags to enable DWARF location lists:
+You **must** compile your application with DWARF location lists and without
+optimisation/inlining, otherwise variables cannot be resolved at tracepoints:
 
 ```bash
-go build -gcflags="-dwarflocationlists=true" -o myapp .
+go build -gcflags="all=-dwarflocationlists=true -N -l" \
+    -ldflags="-compressdwarf=false" -o myapp .
 ```
 
 ### 4. Running
@@ -88,10 +93,23 @@ go build \
 
 ./demo_bin
 ```
-## Requirements
+## Supported platforms and limitations
 
-- Go 1.22.x or 1.26.x
-- Linux (for current build scripts and Ptrace usage)
+| Item | Status |
+|---|---|
+| Go | 1.22.x and 1.26.x only |
+| OS / CPU | **Linux amd64 only**. arm64 is in development and is not supported yet. |
+| Native dependency | LLVM 18 (`/usr/lib/llvm-18`), g++/libstdc++, zlib. Other LLVM versions are untested. |
+| Build flags | The instrumented app must be built with DWARF location lists and without optimisation (see step 3). |
+| Instrumentation budget | At most 20 function copies per process (`copy_budget` in `/health`). Removing a tracepoint does not return a slot. |
+| Race detector | Apps built with `-race` are not supported: the patcher rewrites function prologues and `checkptr` aborts. |
+
+The server runs inside your process and patches live machine code. Treat it as a
+development / staging tool and do not expose port 8888 to untrusted networks.
+
+See [API.md](API.md) for the HTTP/WebSocket contract and [CHANGELOG.md](CHANGELOG.md)
+for release history. Licensed under the Elastic License 2.0
+([LICENSE](LICENSE)); third-party notices are in [NOTICE](NOTICE).
 
 ## Donate
 

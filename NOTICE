@@ -1,0 +1,17 @@
+CodeBull
+Copyright (c) 2024-2026 CodeBull. Licensed under the Elastic License 2.0 (see LICENSE).
+
+Third-party components
+----------------------
+Go modules linked into the library:
+- golang.org/x/arch v0.8.0 - BSD 3-Clause, Copyright (c) 2015 The Go Authors.
+- github.com/gorilla/websocket v1.5.3 - BSD 2-Clause, Copyright (c) 2013 The Gorilla WebSocket Authors.
+
+LLVM 18 (Apache-2.0 with LLVM Exception) is NOT redistributed. The shipped static library
+(libshadow_impl.a / libcodebull_impl.a) references libLLVM-18 symbols, and cgo links it
+dynamically against the user's own installation (/usr/lib/llvm-18/lib, e.g. Debian/Ubuntu
+package llvm-18-dev). pkg/shadow/shadow.cpp includes LLVM 18 headers at build time.
+- The Go standard library and runtime (BSD 3-Clause, The Go Authors).
+
+The full license texts of the modules above are in their upstream repositories
+and in the Go module cache (`$GOMODCACHE/<module>@<version>/LICENSE`).
