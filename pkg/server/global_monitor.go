@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 
@@ -65,6 +66,39 @@ func (m *GlobalMonitorManager) Unregister(vars []string) {
 		close(m.stopCh)
 		m.running = false
 	}
+}
+
+type GlobalMonitorInfo struct {
+	VariableNames []string `json:"variable_names"`
+	IntervalMs    int      `json:"interval_ms"`
+}
+
+func (m *GlobalMonitorManager) List() []GlobalMonitorInfo {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]GlobalMonitorInfo, 0, len(m.tasks))
+	for _, t := range m.tasks {
+		out = append(out, GlobalMonitorInfo{
+			VariableNames: append([]string{}, t.variables...),
+			IntervalMs:    int(t.interval / time.Millisecond),
+		})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return fmt.Sprint(out[i].VariableNames, out[i].IntervalMs) < fmt.Sprint(out[j].VariableNames, out[j].IntervalMs)
+	})
+	return out
+}
+
+func (m *GlobalMonitorManager) Clear() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := len(m.tasks)
+	m.tasks = make(map[string]*globalMonitorTask)
+	if m.running {
+		close(m.stopCh)
+		m.running = false
+	}
+	return n
 }
 
 func (m *GlobalMonitorManager) run() {

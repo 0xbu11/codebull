@@ -81,6 +81,8 @@ func ensureManagerAndMux() (*http.ServeMux, error) {
 	mux.HandleFunc("/health", srv.HandleHealth)
 	mux.HandleFunc("/trace", srv.HandleTrace)
 	mux.HandleFunc("/trace/status", srv.HandleTraceStatus)
+	mux.HandleFunc("/trace/list", srv.HandleTraceList)
+	mux.HandleFunc("/trace/all", srv.HandleTraceAll)
 	mux.HandleFunc("/variable/information", srv.HandleVariableInformation)
 	mux.HandleFunc("/ratelimit/status", srv.HandleRateLimitStatus)
 	mux.HandleFunc("/ratelimit/update", srv.HandleRateLimitUpdate)

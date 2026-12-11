@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"sort"
 	"sync"
 	"unsafe"
 
@@ -191,6 +192,112 @@ func NewManager() (*Manager, error) {
 
 func key(function string) string {
 	return function
+}
+
+func (m *Manager) canonicalLocked(functionName string) string {
+	if _, ok := m.points[functionName]; ok {
+		return functionName
+	}
+	if fn, ok := m.functions[functionName]; ok && fn != nil {
+		return fn.Name
+	}
+	if m.locator != nil {
+		if fn, err := m.locator.GetFunction(functionName); err == nil && fn != nil {
+			return fn.Name
+		}
+	}
+	return functionName
+}
+
+type ActiveTrace struct {
+	Pattern           string
+	Line              int
+	EndLine           int
+	Types             []InstrumentType
+	VariableNames     []string
+	CollectStacktrace bool
+}
+
+func (m *Manager) ListActive() []ActiveTrace {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	out := make([]ActiveTrace, 0)
+	for name, points := range m.points {
+		seenPair := make(map[uint64]bool)
+		for i, pt := range points {
+			if pt.Status != PointActive {
+				continue
+			}
+			if pt.PairID != 0 {
+				if seenPair[pt.PairID] {
+					continue
+				}
+				seenPair[pt.PairID] = true
+				endLine := 0
+				for _, other := range points[i+1:] {
+					if other.PairID == pt.PairID && other.Status == PointActive {
+						endLine = other.Line
+						break
+					}
+				}
+				out = append(out, ActiveTrace{
+					Pattern: name, Line: pt.Line, EndLine: endLine,
+					Types: append([]InstrumentType(nil), pt.Types...),
+				})
+				continue
+			}
+			out = append(out, ActiveTrace{
+				Pattern:           name,
+				Line:              pt.Line,
+				Types:             append([]InstrumentType(nil), pt.Types...),
+				VariableNames:     cloneVariableNames(pt.VariableNames),
+				CollectStacktrace: pt.CollectStacktrace,
+			})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Pattern != out[j].Pattern {
+			return out[i].Pattern < out[j].Pattern
+		}
+		return out[i].Line < out[j].Line
+	})
+	return out
+}
+
+func (m *Manager) RemoveAll() (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	removed := 0
+	var firstErr error
+	affected := make(map[uint64]struct{})
+	for _, points := range m.points {
+		pairs := make(map[uint64]bool)
+		for i := range points {
+			if points[i].Status != PointActive {
+				continue
+			}
+			if points[i].PairID != 0 {
+				pairs[points[i].PairID] = true
+				points[i].Status = PointSoftDeleted
+				continue
+			}
+			points[i].Status = PointSoftDeleted
+			affected[points[i].Address] = struct{}{}
+			removed++
+		}
+		for id := range pairs {
+			if err := duration.Unregister(id); err != nil && firstErr == nil {
+				firstErr = err
+			}
+			removed++
+		}
+	}
+	for addr := range affected {
+		m.refreshPCStatusByAddressLocked(addr)
+	}
+	return removed, firstErr
 }
 
 func hasPointByLine(points []Point, line int) bool {
@@ -722,7 +829,7 @@ func (m *Manager) RemovePointByFunction(functionName string, line int) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	points, ok := m.points[functionName]
+	points, ok := m.points[m.canonicalLocked(functionName)]
 	if !ok {
 		return fmt.Errorf("function %s not instrumented", functionName)
 	}
@@ -754,7 +861,7 @@ func (m *Manager) RemovePointByFunction(functionName string, line int) error {
 func (m *Manager) GetPoints(function string) []Point {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	k := key(function)
+	k := key(m.canonicalLocked(function))
 	points := collectActivePoints(m.points[k])
 	result := make([]Point, len(points))
 	copy(result, points)

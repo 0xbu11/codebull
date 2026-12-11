@@ -41,7 +41,7 @@ func main() {
 You **must** compile your application with the following flags to enable DWARF location lists:
 
 ```bash
-go build -dwarflocationlists=true" -o myapp .
+go build -gcflags="-dwarflocationlists=true" -o myapp .
 ```
 
 ### 4. Running

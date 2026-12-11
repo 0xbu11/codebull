@@ -94,6 +94,23 @@ type Server struct {
 	globalMonitor *GlobalMonitorManager
 }
 
+type traceListEntry struct {
+	Pattern           string   `json:"pattern"`
+	Line              int      `json:"line"`
+	EndLine           int      `json:"end_line,omitempty"`
+	Types             []string `json:"types"`
+	VariableNames     []string `json:"variable_names"`
+	CollectStacktrace bool     `json:"collect_stacktrace"`
+}
+
+type traceListResponse struct {
+	Status              string              `json:"status"`
+	Count               int                 `json:"count"`
+	Traces              []traceListEntry    `json:"traces"`
+	GlobalMonitorsCount int                 `json:"global_monitors_count"`
+	GlobalMonitors      []GlobalMonitorInfo `json:"global_monitors"`
+}
+
 type wsClient struct {
 	conn *websocket.Conn
 	mu   sync.Mutex
@@ -318,6 +335,74 @@ func (s *Server) handleDurationTrace(w http.ResponseWriter, r *http.Request, pat
 	}
 	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 	debugflag.Printf("Unregistered duration trace: %s:%d-%d", pattern, line, endLine)
+}
+
+func (s *Server) HandleTraceList(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	active := s.manager.ListActive()
+	resp := traceListResponse{
+		Status: "ok",
+		Traces: make([]traceListEntry, 0, len(active)),
+	}
+	for _, a := range active {
+		types := make([]string, 0, len(a.Types))
+		for _, t := range a.Types {
+			types = append(types, t.String())
+		}
+		names := a.VariableNames
+		if names == nil {
+			names = []string{}
+		}
+		resp.Traces = append(resp.Traces, traceListEntry{
+			Pattern: a.Pattern, Line: a.Line, EndLine: a.EndLine,
+			Types: types, VariableNames: names, CollectStacktrace: a.CollectStacktrace,
+		})
+	}
+	resp.GlobalMonitors = s.globalMonitor.List()
+	resp.GlobalMonitorsCount = len(resp.GlobalMonitors)
+	resp.Count = len(resp.Traces) + resp.GlobalMonitorsCount
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(resp); err != nil {
+		http.Error(w, "failed to encode response", http.StatusInternalServerError)
+	}
+}
+
+func (s *Server) HandleTraceAll(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Methods", "DELETE, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if r.Method != http.MethodDelete {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	removed, err := s.manager.RemoveAll()
+	removed += s.globalMonitor.Clear()
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "", fmt.Sprintf("failed to remove all traces: %v", err))
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{"status": "ok", "removed": removed})
+	debugflag.Printf("Removed all traces: %d", removed)
 }
 
 func (s *Server) HandleTraceStatus(w http.ResponseWriter, r *http.Request) {

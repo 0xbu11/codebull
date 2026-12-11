@@ -134,7 +134,7 @@ func (m *Manager) RemoveDurationPoint(functionName string, line, endLine int) er
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	points, ok := m.points[functionName]
+	points, ok := m.points[m.canonicalLocked(functionName)]
 	if !ok {
 		return fmt.Errorf("function %s not instrumented", functionName)
 	}

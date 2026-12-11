@@ -109,6 +109,74 @@ func GetPCMapping(base uintptr) ([]PCMapEntry, uint32) {
 	return mapping, count
 }
 
+type tailInfo struct {
+	valid		bool
+	tailStart	uintptr
+	stubStart	uintptr
+	stubEnd		uintptr
+}
+
+const (
+	shieldSize	= 262144
+	tailTrailerSize	= 16
+	tailMagic	= 0x4C494154
+)
+
+func getTailInfo(base uintptr) tailInfo {
+	trailer := base + shieldBaseOffset + shieldSize - tailTrailerSize
+	if *(*uint32)(unsafe.Pointer(trailer)) != tailMagic {
+		return tailInfo{}
+	}
+	return tailInfo{
+		valid:		true,
+		tailStart:	uintptr(*(*uint32)(unsafe.Pointer(trailer + 4))),
+		stubStart:	uintptr(*(*uint32)(unsafe.Pointer(trailer + 8))),
+		stubEnd:	uintptr(*(*uint32)(unsafe.Pointer(trailer + 12))),
+	}
+}
+
+func overlayPCRange(entries []PCDataEntry, start, end uintptr, val int32) []PCDataEntry {
+	if end <= start {
+		return entries
+	}
+	type iv struct {
+		s, e	uintptr
+		v	int32
+	}
+	var ivs []iv
+	prev := uintptr(0)
+	for _, e := range entries {
+		if e.Offset > prev {
+			ivs = append(ivs, iv{prev, e.Offset, e.Value})
+			prev = e.Offset
+		}
+	}
+	var out []iv
+	for _, x := range ivs {
+		if x.e <= start || x.s >= end {
+			out = append(out, x)
+			continue
+		}
+		if x.s < start {
+			out = append(out, iv{x.s, start, x.v})
+		}
+		if x.e > end {
+			out = append(out, iv{end, x.e, x.v})
+		}
+	}
+	out = append(out, iv{start, end, val})
+	sort.Slice(out, func(i, j int) bool { return out[i].s < out[j].s })
+	res := make([]PCDataEntry, 0, len(out))
+	for _, x := range out {
+		if n := len(res); n > 0 && res[n-1].Value == x.v {
+			res[n-1].Offset = x.e
+			continue
+		}
+		res = append(res, PCDataEntry{Offset: x.e, Value: x.v})
+	}
+	return res
+}
+
 func getTrampolines(base uintptr, mappingCount uint32) []TrampolineInfo {
 	shieldBase := base + shieldBaseOffset
 	trampBase := shieldBase + 8 + uintptr(mappingCount)*8
@@ -144,8 +212,10 @@ func PatchModule(origEntry uint64, newEntry, newEnd uint64, prologueShift int) e
 
 	mapping, mappingCount := GetPCMapping(uintptr(newEntry))
 	trampolines := getTrampolines(uintptr(newEntry), mappingCount)
+	tail := getTailInfo(uintptr(newEntry))
+	debugflag.Printf("PATCHER: tail valid=%v tailStart=0x%x stub=[0x%x,0x%x) newSize=0x%x", tail.valid, tail.tailStart, tail.stubStart, tail.stubEnd, newSize)
 
-	newPcln, funcOffset, err := createPclnTable(*origFunc, delta, mapping, trampolines, newSize, prologueShift, uintptr(newEntry))
+	newPcln, funcOffset, err := createPclnTable(*origFunc, delta, mapping, trampolines, tail, newSize, prologueShift, uintptr(newEntry))
 	if err != nil {
 		return err
 	}
@@ -359,7 +429,7 @@ func safePCDataValue1(f funcInfo, table uint32, pc uintptr) (value int32, err er
 	return value, nil
 }
 
-func createPclnTable(origFunc funcInfo, delta int64, mapping []PCMapEntry, trampolines []TrampolineInfo, newSize uint32, prologueShift int, newEntry uintptr) ([]byte, uintptr, error) {
+func createPclnTable(origFunc funcInfo, delta int64, mapping []PCMapEntry, trampolines []TrampolineInfo, tail tailInfo, newSize uint32, prologueShift int, newEntry uintptr) ([]byte, uintptr, error) {
 	var newTablesData []byte
 	newTablesData = append(newTablesData, 0)
 
@@ -384,23 +454,27 @@ func createPclnTable(origFunc funcInfo, delta int64, mapping []PCMapEntry, tramp
 		if (offset == 0 || offset == 0xFFFFFFFF) &&
 			i != uint32(_PCDATA_StackMapIndex) &&
 			i != uint32(_PCDATA_UnsafePoint) {
-			newPcDataOffsets[i] = 0xFFFFFFFF
+			newPcDataOffsets[i] = 0
 			continue
 		}
-		oldBytes := readPclnBytes(origFunc.datap, offset, int(i), mapping, trampolines, newSize, prologueShift, strat, origFunc._func.entryOff, newEntry)
+		oldBytes := readPclnBytes(origFunc.datap, offset, int(i), mapping, trampolines, tail, newSize, prologueShift, strat, origFunc._func.entryOff, newEntry)
+		if len(oldBytes) == 0 {
+			newPcDataOffsets[i] = 0
+			continue
+		}
 		newPcDataOffsets[i] = uint32(len(newTablesData))
 		newTablesData = append(newTablesData, oldBytes...)
 	}
 
-	pcspBytes := readPclnBytes(origFunc.datap, origFunc._func.pcsp, -1, mapping, trampolines, newSize, prologueShift, InjectStackDelta, origFunc._func.entryOff, newEntry)
+	pcspBytes := readPclnBytes(origFunc.datap, origFunc._func.pcsp, -1, mapping, trampolines, tail, newSize, prologueShift, InjectStackDelta, origFunc._func.entryOff, newEntry)
 	newPcspOffset := uint32(len(newTablesData))
 	newTablesData = append(newTablesData, pcspBytes...)
 
-	pcfileBytes := readPclnBytes(origFunc.datap, origFunc._func.pcfile, -1, mapping, trampolines, newSize, prologueShift, InjectNone, origFunc._func.entryOff, newEntry)
+	pcfileBytes := readPclnBytes(origFunc.datap, origFunc._func.pcfile, -1, mapping, trampolines, tail, newSize, prologueShift, InjectNone, origFunc._func.entryOff, newEntry)
 	newPcfileOffset := uint32(len(newTablesData))
 	newTablesData = append(newTablesData, pcfileBytes...)
 
-	pclnBytes := readPclnBytes(origFunc.datap, origFunc._func.pcln, -1, mapping, trampolines, newSize, prologueShift, InjectNone, origFunc._func.entryOff, newEntry)
+	pclnBytes := readPclnBytes(origFunc.datap, origFunc._func.pcln, -1, mapping, trampolines, tail, newSize, prologueShift, InjectNone, origFunc._func.entryOff, newEntry)
 	newPclnOffset := uint32(len(newTablesData))
 	newTablesData = append(newTablesData, pclnBytes...)
 
@@ -431,7 +505,7 @@ func createPclnTable(origFunc funcInfo, delta int64, mapping []PCMapEntry, tramp
 	return newTablesData, funcOffset, nil
 }
 
-func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapEntry, trampolines []TrampolineInfo, newSize uint32, prologueShift int, strategy InjectionStrategy, funcEntryOff uint32, newEntry uintptr) []byte {
+func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapEntry, trampolines []TrampolineInfo, tail tailInfo, newSize uint32, prologueShift int, strategy InjectionStrategy, funcEntryOff uint32, newEntry uintptr) []byte {
 	if (offset == 0 || offset == 0xFFFFFFFF) &&
 		table != int(_PCDATA_StackMapIndex) &&
 		table != int(_PCDATA_UnsafePoint) {
@@ -624,6 +698,10 @@ func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapE
 		}
 	}
 
+	if len(entries) == 0 && table == int(_PCDATA_UnsafePoint) && tail.valid {
+		entries = []PCDataEntry{{Offset: uintptr(newSize), Value: _PCDATA_UnsafePointSafe}}
+	}
+
 	if len(entries) > 0 {
 		endOffset := uintptr(newSize)
 		if entries[len(entries)-1].Offset < endOffset {
@@ -631,10 +709,30 @@ func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapE
 		}
 	}
 
+	if tail.valid && len(entries) > 0 {
+		tailStart, tailEnd := tail.tailStart, uintptr(newSize)
+		switch {
+		case table == int(_PCDATA_UnsafePoint):
+			entries = overlayPCRange(entries, tailStart, tailEnd, _PCDATA_UnsafePointUnsafe)
+		case table == -1 && strategy == InjectStackDelta:
+			var body int32
+			for _, e := range origEntries {
+				if e.Value > body {
+					body = e.Value
+				}
+			}
+			entries = overlayPCRange(entries, tailStart, tailEnd, body)
+			entries = overlayPCRange(entries, tail.stubStart, tail.stubEnd, body+ptrSize)
+		}
+	}
+
 	if strategy == InjectStackDelta {
 		debugPCSPAtOffset(entries, origEntries, mapping, trampolines, newSize, funcEntryOff)
 	}
 
+	if len(entries) == 0 && table >= 0 {
+		return nil
+	}
 	encoded, err := encodePCDataEntries(entries)
 	if err != nil {
 		return nil
