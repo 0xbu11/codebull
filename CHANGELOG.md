@@ -7,12 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: se
 ### Added
 - `/health` reports `copy_budget` (used / limit / remaining) so users can see the per-process instrumentation ceiling.
 - Duration instrumentation between two tracepoints (`pkg/duration`), with design notes in `design/LATENCY_DESIGN.md`.
-- Per-tracepoint rate limiting (`pkg/ratelimit`, `API_RATELIMIT.md`, `design/RATELIMIT_DESIGN.md`).
+- Per-tracepoint rate limiting (`pkg/ratelimit`).
 - Variable-level filtering (`variable` query parameter), stack trace collection, `/variable/information`
   with recursive struct fields, global variable capture over WebSocket, `/trace/list` and `/trace/all`.
 - Function-name matching for generic and versioned names.
 - Go 1.26 support (in addition to 1.22).
-- Repository: `ARCHITECTURE.md`, `CONTRIBUTING.md`, `NOTICE`, `CHANGELOG.md`, `RELEASE_CHECKLIST.md`.
+- Repository: `NOTICE`, `CHANGELOG.md`.
 
 ### Fixed
 - Interface values holding numbers and bools are rendered from the interface data word.
@@ -21,13 +21,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: se
 - `go.sum` pinned `golang.org/x/arch v0.23.0` while `go.mod` requires `v0.8.0` (builds with `GOWORK=off` failed).
 - Exported `Makefile` pointed at a non-existent `demo/demo.go`.
 - README: build flags (`-gcflags="all=-dwarflocationlists=true -N -l"`), LLVM 18 requirement, platform support.
-- Stale `pkg/ratelimit` test that did not compile; `TestHandleWebSocket_Disabled` can no longer hang for the package timeout.
+- Stale `pkg/ratelimit` test that did not compile. `pkg/server` WebSocket tests now set a read deadline, so a failing test fails fast instead of hanging until the package timeout (this does not fix `TestHandleWebSocket_Disabled`, which still fails because the protocol changed; it is a known issue).
+- Data race between registering and running the global-variable monitor worker (`stopCh` is now passed to the worker).
+- `DELETE /trace/all` no longer clears global monitors when removing trace points failed, and logs response-encoding errors.
+- Global monitor keys no longer collide for variable names containing spaces.
+- Fixed-window rate limiter no longer loses concurrent increments when a window rolls over.
 
 ### Changed
-- Repository hygiene: ~190 MB of committed binaries and dumps are no longer tracked (`ego-shadow`).
+- Repository hygiene: ~190 MB of committed binaries and dumps are no longer tracked in the development repository.
 
 ### Known limitations
-See "Known issues" in `RELEASE_CHECKLIST.md`. Linux amd64 only; arm64 is not part of this release.
+Linux amd64 only; `-race` builds of the instrumented program are not supported; arm64 is not part of this release.
 
 ## Versioning policy (proposed)
 - Semantic Versioning, still `0.y.z`: the Go API is just the blank import (`_ ".../codebull"`), the stable surface is the

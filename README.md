@@ -87,12 +87,13 @@ A demo application is included to showcase the functionality.
 ```bash
 # Build with DWARF preserved (required for variable harvesting)
 go build \
-    -gcflags=" -dwarflocationlists=true -N -l" \
+    -gcflags="all=-dwarflocationlists=true -N -l" \
     -ldflags="-w=0 -s=0 -compressdwarf=false" \
     -o demo_bin ./demo/simple_demo.go
 
 ./demo_bin
 ```
+
 ## Supported platforms and limitations
 
 | Item | Status |
