@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: se
 
 ### Added
 - `/health` reports `copy_budget` (used / limit / remaining) so users can see the per-process instrumentation ceiling.
-- Duration instrumentation between two tracepoints (`pkg/duration`), with design notes in `design/LATENCY_DESIGN.md`.
+- Duration instrumentation between two tracepoints (`pkg/duration`).
 - Per-tracepoint rate limiting (`pkg/ratelimit`).
 - Variable-level filtering (`variable` query parameter), stack trace collection, `/variable/information`
   with recursive struct fields, global variable capture over WebSocket, `/trace/list` and `/trace/all`.
