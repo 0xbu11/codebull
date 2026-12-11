@@ -6,12 +6,26 @@ Third-party components
 Go modules linked into the library:
 - golang.org/x/arch v0.8.0 - BSD 3-Clause, Copyright (c) 2015 The Go Authors.
 - github.com/gorilla/websocket v1.5.3 - BSD 2-Clause, Copyright (c) 2013 The Gorilla WebSocket Authors.
-
-LLVM 18 (Apache-2.0 with LLVM Exception) is NOT redistributed. The shipped static library
-(libshadow_impl.a / libcodebull_impl.a) references libLLVM-18 symbols, and cgo links it
-dynamically against the user's own installation (/usr/lib/llvm-18/lib, e.g. Debian/Ubuntu
-package llvm-18-dev). pkg/shadow/shadow.cpp includes LLVM 18 headers at build time.
 - The Go standard library and runtime (BSD 3-Clause, The Go Authors).
 
-The full license texts of the modules above are in their upstream repositories
+LLVM
+----
+The precompiled static library distributed with this SDK (libcodebull_impl.a)
+contains code that was compiled against LLVM 18 and statically linked. The
+library additionally references libLLVM-18 symbols, which cgo resolves against
+the user's own LLVM 18 installation (/usr/lib/llvm-18/lib, e.g. the Debian/Ubuntu
+package llvm-18-dev).
+
+LLVM is licensed under the Apache License v2.0 with LLVM Exceptions:
+
+    Copyright (c) LLVM Project contributors (https://llvm.org/).
+    Licensed under the Apache License, Version 2.0 with LLVM Exceptions.
+    See https://llvm.org/LICENSE.txt for license information.
+    SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+You may obtain a copy of the Apache License, Version 2.0 at
+http://www.apache.org/licenses/LICENSE-2.0. Software distributed under it is
+distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND.
+
+The full license texts of the Go modules above are in their upstream repositories
 and in the Go module cache (`$GOMODCACHE/<module>@<version>/LICENSE`).
