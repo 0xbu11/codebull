@@ -35,6 +35,25 @@ var (
 	TestReportLog []ReportData
 )
 
+// testLogCap bounds how many entries TestLog/TestReportLog keep. Both are
+// diagnostics read only by tests, but HarvestPoint runs on every probe hit, so an
+// unbounded append leaks memory for the lifetime of the process (defect D1).
+// Reaching 2*testLogCap trims back to the newest testLogCap entries, which keeps
+// the append amortised O(1).
+const testLogCap = 1024
+
+// recordTestLogLocked appends one hit to TestLog/TestReportLog. Caller must hold TestLogMu.
+func recordTestLogLocked(trace map[string]uint64, rd ReportData) {
+	TestLog = append(TestLog, trace)
+	TestReportLog = append(TestReportLog, rd)
+	if len(TestLog) >= 2*testLogCap {
+		TestLog = append([]map[string]uint64(nil), TestLog[len(TestLog)-testLogCap:]...)
+	}
+	if len(TestReportLog) >= 2*testLogCap {
+		TestReportLog = append([]ReportData(nil), TestReportLog[len(TestReportLog)-testLogCap:]...)
+	}
+}
+
 type ReportData struct {
 	FunctionName string
 	Line         int
@@ -428,8 +447,7 @@ func HarvestPoint(regs *OnStackRegisters) {
 	}
 
 	TestLogMu.Lock()
-	TestLog = append(TestLog, trace)
-	TestReportLog = append(TestReportLog, ReportData{
+	recordTestLogLocked(trace, ReportData{
 		FunctionName: funcName,
 		Line:         line,
 		Variables:    reportVars,
