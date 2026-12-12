@@ -1,0 +1,4 @@
+demo_bin
+*.test
+*.log
+*.dump
