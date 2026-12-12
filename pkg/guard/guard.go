@@ -8,7 +8,11 @@ import (
 	_ "unsafe" // For linkname
 )
 
+
+
 func Check(start, end uint64) error {
+
+
 	lock(&allglock)
 	defer unlock(&allglock)
 
@@ -16,6 +20,16 @@ func Check(start, end uint64) error {
 		if gp == nil {
 			continue
 		}
+
+
+
+
+
+
+
+
+
+
 
 		pc := gp.sched.pc
 		if uint64(pc) >= start && uint64(pc) < end {
@@ -39,11 +53,19 @@ func lock(l *mutex)
 func unlock(l *mutex)
 
 
+
 type mutex struct {
 	key uintptr
 }
 
 type g struct {
+
+
+
+
+
+
+
 	stack       stack   // offset known to runtime
 	stackguard0 uintptr // offset known to liblink
 	stackguard1 uintptr // offset known to liblink
@@ -56,10 +78,13 @@ type g struct {
 	syscallpc uintptr // if status==Gsyscall, syscallpc = sched.pc to use during gc
 	stktopsp  uintptr // expected sp at top of stack, to check in traceback
 
+
+
 	param        unsafe.Pointer
 	atomicstatus uint32
 	stackLock    uint32
 	goid         int64
+
 }
 
 type stack struct {
@@ -68,6 +93,18 @@ type stack struct {
 }
 
 type gobuf struct {
+
+
+
+
+
+
+
+
+
+
+
+
 	sp   uintptr
 	pc   uintptr
 	g    uintptr

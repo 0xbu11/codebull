@@ -10,11 +10,13 @@ import (
 	"golang.org/x/arch/x86/x86asm"
 )
 
+
 type Instruction struct {
 	PC    uintptr
 	Inst  x86asm.Inst
 	Bytes []byte
 }
+
 
 type PrologueGenerator struct {
 	stackUsage           int // 0x28 + 256 + ...
@@ -26,6 +28,7 @@ type PrologueGenerator struct {
 }
 
 const (
+
 	stackGuardOffset = 0x10 // standard for amd64
 	stackUsageBuffer = 0x28 + 256
 )
@@ -46,7 +49,13 @@ func NewPrologueGenerator(funcEntry uintptr, funcEnd uintptr, stackUsage int, fa
 	return g, nil
 }
 
+
 func DwarfRegToX86asm(reg uint64) (x86asm.Reg, bool) {
+
+
+
+
+
 
 	switch reg {
 	case 0:
@@ -87,8 +96,15 @@ func DwarfRegToX86asm(reg uint64) (x86asm.Reg, bool) {
 	return 0, false
 }
 
+
+
+
+
 func (g *PrologueGenerator) GenerateLongPrologue() ([]byte, error) {
 	asm := NewAssembler()
+
+
+
 
 
 	/*
@@ -114,36 +130,68 @@ func (g *PrologueGenerator) GenerateLongPrologue() ([]byte, error) {
 
 
 
+
+
+
+
+
+
+
+
+
+
 	asm.buf = append(asm.buf, 0x64, 0x4C, 0x8B, 0x24, 0x25, 0xF8, 0xFF, 0xFF, 0xFF)
 
+
 	asm.MovRegMem(x86asm.R12, x86asm.R12, stackGuardOffset)
+
 
 	neededStack := -(g.stackUsage + stackUsageBuffer)
 	asm.Lea(x86asm.R13, x86asm.RSP, int32(neededStack))
 
+
 	asm.CmpRegReg(x86asm.R13, x86asm.R12)
+
+
+
 
 	jhiIdx := len(asm.buf)
 	asm.JhiRel32(0)
 
+
+
 	asm.MovReqImm(x86asm.R13, g.morestackAddr)
+
 	asm.CallReg(x86asm.R13)
+
+
+
+
 
 
 	jmpBackLen := 5
 	relBack := 0 - (len(asm.buf) + jmpBackLen)
 	asm.JmpRel32(int32(relBack))
 
+
 	endLabelOffset := len(asm.buf)
+
+
+
+
 
 	relJhi := int32(endLabelOffset - (jhiIdx + 6))
 	binary.LittleEndian.PutUint32(asm.buf[jhiIdx+2:], uint32(relJhi))
 
+
+
 	asm.MovReqImm(x86asm.R13, g.fallbackAddr)
+
 	asm.JmpReg(x86asm.R13)
 
 	return asm.Bytes(), nil
 }
+
 
 func decodeInstructions(start, end uintptr) ([]Instruction, error) {
 	if end <= start {
@@ -151,12 +199,18 @@ func decodeInstructions(start, end uintptr) ([]Instruction, error) {
 	}
 	size := int(end - start)
 
+
 	if size > 100000 {
 		return nil, fmt.Errorf("function too large: %d bytes", size)
 	}
 
 
+
+
+
 	ptr := unsafe.Pointer(start)
+
+
 	data := (*[1 << 30]byte)(ptr)[:size:size]
 
 	var insts []Instruction
@@ -164,6 +218,7 @@ func decodeInstructions(start, end uintptr) ([]Instruction, error) {
 	for offset < size {
 		inst, err := x86asm.Decode(data[offset:], 64)
 		if err != nil {
+
 			break
 		}
 		instByts := make([]byte, inst.Len)
@@ -180,6 +235,7 @@ func decodeInstructions(start, end uintptr) ([]Instruction, error) {
 }
 
 
+
 func getOriginalEpilogue(instructions []Instruction) ([]Instruction, uint64, bool) {
 	_, epilogueStart, ok := findFirstJmp(instructions, 0)
 	if !ok {
@@ -191,10 +247,17 @@ func getOriginalEpilogue(instructions []Instruction) ([]Instruction, uint64, boo
 		return nil, 0, false
 	}
 
+
+
 	epilogueEnd, ok := findJmpToStart(instructions, morestackCallIndex)
 	if !ok {
 		return nil, 0, false
 	}
+
+
+
+
+
 
 
 	return instructions[epilogueStart:epilogueEnd], uint64(morestackAddr), true
@@ -204,12 +267,18 @@ func findFirstJmp(instructions []Instruction, startIndex int) (jmpIndex int, jmp
 	for i := startIndex; i < len(instructions); i++ {
 		inst := instructions[i].Inst
 
+
+
+
+
 		switch inst.Op {
 		case x86asm.JMP, x86asm.JNE, x86asm.JE, x86asm.JLE, x86asm.JGE, x86asm.JL, x86asm.JG, x86asm.JBE, x86asm.JB, x86asm.JAE, x86asm.JA:
+
 			if len(inst.Args) > 0 {
 				if rel, isRel := inst.Args[0].(x86asm.Rel); isRel {
 					jmpIndex = i
 					targetPC := int64(instructions[i].PC) + int64(inst.Len) + int64(rel)
+
 
 					destFound := false
 					for j, targetInst := range instructions {
@@ -221,6 +290,7 @@ func findFirstJmp(instructions []Instruction, startIndex int) (jmpIndex int, jmp
 					}
 
 					if destFound {
+
 						if jmpDestIndex == jmpIndex+1 {
 							continue
 						}
@@ -241,6 +311,7 @@ func findMorestackCall(instructions []Instruction, startIndex int) (callIndex in
 				callIndex = i
 				targetPC := int64(instructions[i].PC) + int64(inst.Len) + int64(rel)
 				callDest = uintptr(targetPC)
+
 				return callIndex, callDest, true
 			}
 		}
@@ -249,6 +320,7 @@ func findMorestackCall(instructions []Instruction, startIndex int) (callIndex in
 }
 
 func findJmpToStart(instructions []Instruction, startIndex int) (jmpIndex int, ok bool) {
+
 	jmpi, desti, found := findFirstJmp(instructions, startIndex)
 	if found && desti == 0 {
 		return jmpi, true

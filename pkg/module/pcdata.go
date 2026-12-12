@@ -4,12 +4,15 @@ package module
 
 import "github.com/0xbu11/codebull/pkg/debugflag"
 
+
+
 type PCDataEntry struct {
 	Offset uintptr
 	Value  int32
 }
 
 const pcQuantum = 1 // Min instruction size, usually 1 for x86/amd64
+
 
 func decodePCDataEntries(table int, p []byte) (pcDataEntries []PCDataEntry) {
 	if p == nil {
@@ -41,12 +44,29 @@ func encodePCDataEntries(pcDataEntries []PCDataEntry) (encoded []byte, err error
 	prevValue := int32(-1)
 
 	for i := 0; i < len(pcDataEntries); i++ {
+
 		for i+1 < len(pcDataEntries) && pcDataEntries[i+1].Offset == pcDataEntries[i].Offset {
 			i++
 		}
 
 
 		newPair := pcDataEntries[i]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -60,6 +80,10 @@ func encodePCDataEntries(pcDataEntries []PCDataEntry) (encoded []byte, err error
 		prevValue = newPair.Value
 	}
 
+
+
+
+
 	encoded = append(encoded, 0)
 
 	return encoded, nil
@@ -68,6 +92,10 @@ func encodePCDataEntries(pcDataEntries []PCDataEntry) (encoded []byte, err error
 func writePCDataEntry(p []byte, value int32, offset int32) ([]byte, error) {
 	v := encode(value)
 	if v == 0 {
+
+
+
+
 		p = append(p, 0x80, 0x00)
 	} else {
 		p = writeUvarint(p, uint64(v))
@@ -75,6 +103,7 @@ func writePCDataEntry(p []byte, value int32, offset int32) ([]byte, error) {
 	p = writeUvarint(p, uint64(offset/pcQuantum))
 	return p, nil
 }
+
 
 func encode(v int32) uint32 {
 	return uint32(v<<1) ^ uint32(v>>31)

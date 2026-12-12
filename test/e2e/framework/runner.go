@@ -11,6 +11,17 @@ import (
 	"sync"
 )
 
+
+
+
+
+
+
+
+
+
+
+
 var crashMarkers = []string{
 	"SIGSEGV",
 	"SIGBUS",
@@ -73,6 +84,7 @@ func RunBinaryWithCwd(ctx context.Context, binPath string, env []string, cwd str
 		crashCh: make(chan struct{}),
 	}
 
+
 	go p.monitorStderr()
 
 	return p, nil
@@ -80,7 +92,13 @@ func RunBinaryWithCwd(ctx context.Context, binPath string, env []string, cwd str
 
 func (p *Process) monitorStderr() {
 	scanner := bufio.NewScanner(p.Stderr)
+
+
 	scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+
+
+
+
 
 	echo := os.Getenv("EGO_SHADOW_E2E_ECHO") != ""
 
@@ -101,6 +119,7 @@ func (p *Process) monitorStderr() {
 				p.crashLine = strings.TrimSpace(line)
 			}
 			p.mu.Unlock()
+
 			p.closeOnce.Do(func() { close(p.crashCh) })
 		}
 
@@ -115,11 +134,14 @@ func (p *Process) monitorStderr() {
 	p.mu.Unlock()
 }
 
+
+
 func (p *Process) GetPanic() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.Panic
 }
+
 
 func (p *Process) Crashed() bool {
 	p.mu.Lock()
@@ -127,15 +149,22 @@ func (p *Process) Crashed() bool {
 	return p.crashed
 }
 
+
+
 func (p *Process) CrashSignature() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.crashLine
 }
 
+
+
+
 func (p *Process) CrashReport() string {
 	return p.GetPanic()
 }
+
+
 
 func (p *Process) CrashChan() <-chan struct{} {
 	return p.crashCh

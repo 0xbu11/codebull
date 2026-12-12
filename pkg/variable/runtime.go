@@ -11,6 +11,10 @@ func FindFunc(_ uintptr) FuncInfo
 
 
 
+
+
+
+
 func step(p []byte, pc *uintptr, val *int32, first bool) (newp []byte, ok bool) {
 	p, uvdelta := readvarint(p)
 	if uvdelta == 0 && !first {
@@ -73,6 +77,10 @@ func Step(p []byte, pc *uintptr, val *int32, first bool) (newp []byte, ok bool) 
 	return step(p, pc, val, first)
 }
 
+
+
+
+
 func PCValue(f FuncInfo, off uint32, targetpc uintptr) (val int32, valPC uintptr, ok bool) {
 	if off == 0 {
 		return -1, 0, false
@@ -107,6 +115,8 @@ func PCValue(f FuncInfo, off uint32, targetpc uintptr) (val int32, valPC uintptr
 	return -1, 0, false
 }
 
+
+
 func FuncSPDelta(f FuncInfo, targetpc uintptr) (int32, bool) {
 	val, _, ok := PCValue(f, f.Pcsp(), targetpc)
 	return val, ok
@@ -122,9 +132,14 @@ func FindFuncMaxSPDelta(addr uint64) int32 {
 
 func FuncMaxSPDelta(f FuncInfo) int32 {
 
+
+
+
 	if len(f.datap.pctab) == 0 {
 		return 0
 	}
+
+
 
 	if f.pcsp >= uint32(len(f.datap.pctab)) {
 		return 0
@@ -149,6 +164,7 @@ func FuncMaxSPDelta(f FuncInfo) int32 {
 	}
 	return max
 }
+
 
 
 type funcFlag uint8
@@ -188,6 +204,8 @@ type _func struct {
 	_         [1]byte
 	nfuncdata uint8
 
+
+
 }
 
 type pcHeader struct {
@@ -208,6 +226,7 @@ type pcHeader struct {
 type initTask struct {
 	state uint32
 	nfns  uint32
+
 }
 
 type moduledata struct {

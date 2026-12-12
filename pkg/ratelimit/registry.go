@@ -5,6 +5,7 @@ import (
 	"time"
 )
 
+
 type Registry struct {
 	mu             sync.RWMutex
 	limiters       map[uint64]Limiter
@@ -24,9 +25,11 @@ var globalRegistry = &Registry{
 	defaultLimiter: NewTokenBucketLimiter(1000.0, 1000),
 }
 
+
 func Global() *Registry {
 	return globalRegistry
 }
+
 
 func (r *Registry) SetDefaultLimiter(cfg *Config) {
 	r.mu.Lock()
@@ -39,11 +42,13 @@ func (r *Registry) SetDefaultLimiter(cfg *Config) {
 	}
 }
 
+
 func (r *Registry) GetDefaultConfig() *Config {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return r.defaultConfig
 }
+
 
 func (r *Registry) Register(pc uint64, cfg Config) {
 	r.mu.Lock()
@@ -52,12 +57,14 @@ func (r *Registry) Register(pc uint64, cfg Config) {
 	r.limiters[pc] = CreateLimiter(cfg)
 }
 
+
 func (r *Registry) Unregister(pc uint64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.configs, pc)
 	delete(r.limiters, pc)
 }
+
 
 func (r *Registry) Get(pc uint64) Limiter {
 	r.mu.RLock()
@@ -68,6 +75,7 @@ func (r *Registry) Get(pc uint64) Limiter {
 	return r.defaultLimiter
 }
 
+
 func (r *Registry) GetConfig(pc uint64) *Config {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -76,6 +84,7 @@ func (r *Registry) GetConfig(pc uint64) *Config {
 	}
 	return r.defaultConfig
 }
+
 
 func (r *Registry) GetAllConfigs() map[uint64]Config {
 	r.mu.RLock()
@@ -87,6 +96,7 @@ func (r *Registry) GetAllConfigs() map[uint64]Config {
 	return res
 }
 
+
 func (r *Registry) Allow(pc uint64) bool {
 	l := r.Get(pc)
 	if l == nil {
@@ -94,6 +104,7 @@ func (r *Registry) Allow(pc uint64) bool {
 	}
 	return l.Allow()
 }
+
 
 func CreateLimiter(cfg Config) Limiter {
 	switch cfg.Algorithm {

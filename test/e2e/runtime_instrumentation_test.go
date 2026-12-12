@@ -28,6 +28,7 @@ func TestRuntimeInstrumentation(t *testing.T) {
 
 	fixtureBin := filepath.Join(os.TempDir(), "ego-shadow-runtime-test")
 	
+
 	buildCmd := exec.Command("go", "build",
 		"-gcflags", "all=-N -l",
 		"-ldflags", "-w=0 -s=0 -compressdwarf=false",
@@ -40,8 +41,11 @@ func TestRuntimeInstrumentation(t *testing.T) {
 	}
 	defer os.Remove(fixtureBin)
 
+
 	listenAddr := freeLocalAddr(t)
+
 	_ = listenAddr
+
 
 	funcs := []string{
 		"runtime.NumGoroutine",
@@ -59,6 +63,7 @@ func TestRuntimeInstrumentation(t *testing.T) {
 
 	for _, funcName := range funcs {
 		t.Run(funcName, func(t *testing.T) {
+
 			listenAddr := freeLocalAddr(t)
 			cmd := exec.Command(fixtureBin)
 			cmd.Env = append(os.Environ(), "EGO_SHADOW_ADDR="+listenAddr, "EGO_SHADOW_DEBUG=1")
@@ -75,6 +80,7 @@ func TestRuntimeInstrumentation(t *testing.T) {
 			defer cmd.Process.Kill()
 
 			waitForHealth(t, "http://"+listenAddr+"/health", 5*time.Second)
+
 
 			u := url.URL{Scheme: "ws", Host: listenAddr, Path: "/ws"}
 			ws, _, err := websocket.DefaultDialer.Dial(u.String(), nil)
@@ -116,6 +122,7 @@ func TestRuntimeInstrumentation(t *testing.T) {
 			if isBlacklistedName(funcName) {
 				t.Fatalf("Function %s should have been blacklisted but was accepted", funcName)
 			}
+
 
 			ws.SetReadDeadline(time.Now().Add(5 * time.Second))
 			found := false

@@ -9,6 +9,7 @@ import (
 	"github.com/0xbu11/codebull/pkg/debugflag"
 )
 
+
 func GetOriginalPC(shadowPC uintptr) uintptr {
 	fn := runtime.FuncForPC(shadowPC)
 	if fn == nil {
@@ -22,6 +23,7 @@ func GetOriginalPC(shadowPC uintptr) uintptr {
 		return shadowPC
 	}
 
+
 	sorted := append([]PCMapEntry(nil), mapping...)
 	sort.Slice(sorted, func(i, j int) bool {
 		return sorted[i].New < sorted[j].New
@@ -29,11 +31,16 @@ func GetOriginalPC(shadowPC uintptr) uintptr {
 
 	shadowOff := uint32(shadowPC - entry)
 
+
 	idx := sort.Search(len(sorted), func(i int) bool {
 		return sorted[i].New > shadowOff
 	})
 
 	if idx == 0 {
+
+
+
+
 		origFunc := FindFunc(uint64(entry))
 		if origFunc != nil {
 			return uintptr(origFunc.Entry()) + uintptr(shadowOff)

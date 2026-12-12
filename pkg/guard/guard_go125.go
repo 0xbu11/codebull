@@ -2,6 +2,8 @@
 
 package guard
 
+
+
 func Check(start, end uint64) error {
 	_, _ = start, end
 	return nil

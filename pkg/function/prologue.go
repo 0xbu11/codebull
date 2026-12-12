@@ -10,7 +10,10 @@ import (
 	"golang.org/x/arch/x86/x86asm"
 )
 
+
+
 func AnalyzePrologue(reader *variable.BinaryReader, entry uint64) ([]byte, uint64, error) {
+
 	buf, err := reader.ReadInstructions(entry, 64)
 	if err != nil {
 		return nil, 0, err
@@ -35,9 +38,13 @@ func AnalyzePrologue(reader *variable.BinaryReader, entry uint64) ([]byte, uint6
 
 		size := inst.Len
 
+
+
 		if (inst.Op == x86asm.JBE || inst.Op == x86asm.JB) && morestackAddr == 0 {
+
 			if rel, ok := inst.Args[0].(x86asm.Rel); ok {
 				target := int64(instPC) + int64(size) + int64(rel)
+
 				msAddr, err := findMorestackAddr(reader, uint64(target), mode)
 				if err == nil {
 					morestackAddr = msAddr
@@ -53,11 +60,16 @@ func AnalyzePrologue(reader *variable.BinaryReader, entry uint64) ([]byte, uint6
 		prologueEnd = offset
 
 		if seenAlloc {
+
+
+
+
 			if offset < len(buf) {
 				nextInst, _ := x86asm.Decode(buf[offset:], mode)
 				if nextInst.Op == x86asm.MOV && isSavingBP(nextInst) {
 					offset += nextInst.Len
 					prologueEnd = offset
+
 					if offset < len(buf) {
 						nextNext, _ := x86asm.Decode(buf[offset:], mode)
 						if nextNext.Op == x86asm.LEA && isSettingBP(nextNext) {
@@ -78,6 +90,7 @@ func AnalyzePrologue(reader *variable.BinaryReader, entry uint64) ([]byte, uint6
 }
 
 func findMorestackAddr(reader *variable.BinaryReader, target uint64, mode int) (uint64, error) {
+
 	buf, err := reader.ReadInstructions(target, 32)
 	if err != nil {
 		return 0, err
@@ -92,6 +105,7 @@ func findMorestackAddr(reader *variable.BinaryReader, target uint64, mode int) (
 		}
 
 		if inst.Op == x86asm.CALL {
+
 			if rel, ok := inst.Args[0].(x86asm.Rel); ok {
 				dest := int64(instPC) + int64(inst.Len) + int64(rel)
 				return uint64(dest), nil
@@ -104,9 +118,17 @@ func findMorestackAddr(reader *variable.BinaryReader, target uint64, mode int) (
 }
 
 func isSavingBP(inst x86asm.Inst) bool {
+
+
 	if len(inst.Args) != 2 {
 		return false
 	}
+
+
+
+
+
+
 
 	mem, ok := inst.Args[0].(x86asm.Mem)
 	if !ok {
@@ -128,6 +150,7 @@ func isSavingBP(inst x86asm.Inst) bool {
 }
 
 func isSettingBP(inst x86asm.Inst) bool {
+
 	if len(inst.Args) != 2 {
 		return false
 	}

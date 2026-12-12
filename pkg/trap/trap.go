@@ -15,7 +15,11 @@ import (
 	"github.com/0xbu11/codebull/pkg/harvest"
 )
 
+
+
 func getg() uintptr
+
+
 
 //go:linkname systemstack runtime.systemstack
 func systemstack(func())
@@ -27,6 +31,8 @@ var (
 	recoverFn   = func(r any) {
 		debugflag.Printf("Recovered panic in callback: %v", r)
 	}
+
+
 
 	gcBlockEnabled = os.Getenv("EGO_SHADOW_BLOCK_GC") != "0"
 	gcMu           sync.Mutex
@@ -93,13 +99,26 @@ func Handler(regs *harvest.OnStackRegisters) {
 	if regs == nil {
 		return
 	}
+
+
+
+
 	if duration.HandleHit(regs.RIP) {
 		return
 	}
+
+
+
 	blockGC()
 	debugflag.Printf("[SHADOW] Trap hit")
+
+
 	snapshot := *regs
+
 	snapshot.RSP_Dummy = uint64(uintptr(unsafe.Pointer(&regs.OldRBP))) + 8
+
+
+
 
 	waitChan := make(chan struct{})
 
@@ -119,6 +138,7 @@ func Handler(regs *harvest.OnStackRegisters) {
 
 	<-waitChan
 }
+
 
 func enqueueCollect(regs *harvest.OnStackRegisters) {
 	ensureCollectorWorkerStarted()

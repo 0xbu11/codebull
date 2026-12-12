@@ -24,6 +24,7 @@ func TestDumpAllP(t *testing.T) {
 
 	fixtureBin := filepath.Join(os.TempDir(), "ego-shadow-dump-allp")
 
+
 	buildCmd := exec.Command("go", "build",
 		"-gcflags", "all=-N -l",
 		"-ldflags", "-w=0 -s=0 -compressdwarf=false",
@@ -36,6 +37,7 @@ func TestDumpAllP(t *testing.T) {
 	}
 	defer os.Remove(fixtureBin)
 
+
 	listenAddr := freeLocalAddr(t)
 	cmd := exec.Command(fixtureBin)
 	cmd.Env = append(os.Environ(), "EGO_SHADOW_ADDR="+listenAddr, "EGO_SHADOW_DEBUG=1")
@@ -46,12 +48,14 @@ func TestDumpAllP(t *testing.T) {
 
 	waitForHealth(t, "http://"+listenAddr+"/health", 5*time.Second)
 
+
 	u := url.URL{Scheme: "ws", Host: listenAddr, Path: "/ws"}
 	ws, _, err := websocket.DefaultDialer.Dial(u.String(), nil)
 	if err != nil {
 		t.Fatalf("Dial failed: %v", err)
 	}
 	defer ws.Close()
+
 
 	addr, err := findFunctionAddress(fixtureBin, "main.useMap")
 	if err != nil {
@@ -70,6 +74,7 @@ func TestDumpAllP(t *testing.T) {
 	if err := ws.WriteJSON(req); err != nil {
 		t.Fatalf("Register failed: %v", err)
 	}
+
 
 	ws.SetReadDeadline(time.Now().Add(10 * time.Second))
 	for {

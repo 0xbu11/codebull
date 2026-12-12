@@ -28,6 +28,7 @@ func TestCoreDataStructures(t *testing.T) {
 
 	fixtureBin := filepath.Join(os.TempDir(), "ego-shadow-corestruct-test")
 
+
 	buildCmd := exec.Command("go", "build",
 		"-gcflags", "all=-N -l",
 		"-ldflags", "-w=0 -s=0 -compressdwarf=false",
@@ -60,6 +61,7 @@ func TestCoreDataStructures(t *testing.T) {
 				if typ, _ := v["type"].(string); typ != "map[int]string" {
 					t.Errorf("Expected variable type 'map[int]string', got %v", typ)
 				}
+
 				t.Logf("Successfully captured map: %+v", v)
 			},
 		},
@@ -113,6 +115,9 @@ func TestCoreDataStructures(t *testing.T) {
 			funcName:     "runtime.newproc1",
 			variableName: "callergp",
 			verify: func(t *testing.T, data map[string]any) {
+
+
+
 				t.Fatalf("runtime.newproc1 should have been rejected")
 			},
 		},
@@ -125,6 +130,7 @@ func TestCoreDataStructures(t *testing.T) {
 					t.Fatalf("Expected variables in payload")
 				}
 				
+
 				var found bool
 				for _, vAny := range vars {
 					v := vAny.(map[string]any)

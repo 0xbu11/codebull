@@ -4,8 +4,8 @@ package codebull
 
 /*
 #cgo CFLAGS: -I${SRCDIR}/../../cpp
-#cgo CXXFLAGS: -I${SRCDIR}/../../cpp -I/usr/lib/llvm-18/include -std=c++17
-#cgo LDFLAGS: -L${SRCDIR} -lcodebull_impl -L/usr/lib/llvm-18/lib -lLLVM-18 -lstdc++ -lm -lz -lpthread -ldl
+#cgo CXXFLAGS: -I${SRCDIR}/../../cpp -std=c++17
+#cgo LDFLAGS: -L${SRCDIR} -lcodebull_impl -lstdc++ -lm -lpthread -ldl
 
 #include "codebull.h"
 #include <stdlib.h>
@@ -21,6 +21,11 @@ import (
 
 const CopyFunctionLimitExceededCode = -1001
 
+
+
+
+const LLVMInitFailedCode = -5
+
 type CopyFunctionError struct {
 	Code int
 }
@@ -28,6 +33,9 @@ type CopyFunctionError struct {
 func (e *CopyFunctionError) Error() string {
 	if e.Code == CopyFunctionLimitExceededCode {
 		return "copy function hard limit exceeded"
+	}
+	if e.Code == LLVMInitFailedCode {
+		return "copy function failed: LLVM unavailable (native target initialisation failed, code -5)"
 	}
 	return fmt.Sprintf("copy function failed: code %d", e.Code)
 }
@@ -42,9 +50,30 @@ func (e *CopyFunctionError) Is(target error) bool {
 
 var ErrCopyFunctionLimitExceeded = &CopyFunctionError{Code: CopyFunctionLimitExceededCode}
 
+
+
+var ErrLLVMUnavailable = &CopyFunctionError{Code: LLVMInitFailedCode}
+
+func IsLLVMUnavailable(err error) bool {
+	return errors.Is(err, ErrLLVMUnavailable)
+}
+
+
+
+
 const CopyFunctionHardLimit = 20
 
+
+
+
+
+
+
+
 var copyFunctionCalls atomic.Int64
+
+
+
 
 func CopyFunctionUsage() (used int, limit int, refundsOnRemoval bool) {
 	return int(copyFunctionCalls.Load()), CopyFunctionHardLimit, false
@@ -60,6 +89,8 @@ func IsCopyFunctionLimitExceeded(err error) bool {
 	return errors.Is(err, ErrCopyFunctionLimitExceeded)
 }
 
+
+
 func EnableShadowFunction(fromAddr, toAddr uint64) error {
 	ret := C.enableShadowFunction(C.uint64_t(fromAddr), C.uint64_t(toAddr))
 	if ret != 0 {
@@ -67,6 +98,10 @@ func EnableShadowFunction(fromAddr, toAddr uint64) error {
 	}
 	return nil
 }
+
+
+
+
 
 func CreateShadowFunction(start, end uint64, collectAddrs []uint64, collectorAddr uint64) ([]byte, uint64, int, error) {
 	return CreateShadowFunctionFromBytes(start, end, nil, collectAddrs, collectorAddr)
@@ -112,6 +147,8 @@ func CreateShadowFunctionFromBytes(start, end uint64, sourceBytes []byte, collec
 		cCollectorAddr = unsafe.Pointer(uintptr(collectorAddr))
 	}
 
+
+
 	copyFunctionCalls.Add(1)
 	ret := C.CopyFunction(
 		unsafe.Pointer(uintptr(start)),
@@ -132,6 +169,8 @@ func CreateShadowFunctionFromBytes(start, end uint64, sourceBytes []byte, collec
 		}
 		return nil, 0, 0, &CopyFunctionError{Code: code}
 	}
+
+
 
 	length := int(newSize)
 	slice := (*[1 << 30]byte)(newAddr)[:length:length]

@@ -23,10 +23,12 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+
 type Request struct {
 	Action string           `json:"action"`
 	Point  instrument.Point `json:"point"`
 }
+
 
 type Response struct {
 	Status  string `json:"status"`
@@ -78,6 +80,7 @@ var upgrader = websocket.Upgrader{
 	},
 }
 
+
 type Server struct {
 	manager   *instrument.Manager
 	clients   map[*websocket.Conn]*wsClient
@@ -116,16 +119,22 @@ type wsClient struct {
 	mu   sync.Mutex
 }
 
+
 func NewServer(manager *instrument.Manager) *Server {
 	s := &Server{
 		manager: manager,
 		clients: make(map[*websocket.Conn]*wsClient),
 	}
 
+
 	locator, _ := function.NewLocatorForSelf() // Or use manager's locator if available
 	s.globalMonitor = NewGlobalMonitorManager(locator, s.Broadcast)
 
+
 	harvest.SetOnReport(s.Broadcast)
+
+
+
 
 	duration.SetOnSample(func(sm duration.Sample) {
 		s.Broadcast(harvest.ReportData{
@@ -178,10 +187,14 @@ func (s *Server) listVariables(functionName string, line int, layer int) ([]vari
 		return nil, err
 	}
 
+
+
+
 	_ = line
 
 	return variable.BuildDTOs(fn.Variables, layer), nil
 }
+
 
 func (s *Server) HandleHealth(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
@@ -189,7 +202,12 @@ func (s *Server) HandleHealth(w http.ResponseWriter, r *http.Request) {
 	used, limit, refunds := codebull.CopyFunctionUsage()
 	json.NewEncoder(w).Encode(map[string]any{
 		"name": "Ego Shadow Process",
+
+
 		"duration_available": duration.RuntimeHooksReady(),
+
+
+
 		"copy_budget": map[string]any{
 			"used":               used,
 			"limit":              limit,
@@ -200,7 +218,9 @@ func (s *Server) HandleHealth(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+
 func (s *Server) HandleTrace(w http.ResponseWriter, r *http.Request) {
+
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
@@ -224,6 +244,7 @@ func (s *Server) HandleTrace(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "pattern and line are required", http.StatusBadRequest)
 		return
 	}
+
 
 	var line int
 	fmt.Sscanf(lineStr, "%d", &line)
@@ -286,6 +307,7 @@ func (s *Server) HandleTrace(w http.ResponseWriter, r *http.Request) {
 		debugflag.Printf("Registered trace (via POST): %s:%d variables=%v ratelimit=%v", p.Pattern, p.Line, p.VariableNames, p.RateLimit)
 
 	} else if r.Method == "DELETE" {
+
 		removePointByFunction := s.removePointByFunctionFn
 		if removePointByFunction == nil {
 			removePointByFunction = s.manager.RemovePointByFunction
@@ -301,6 +323,8 @@ func (s *Server) HandleTrace(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
 }
+
+
 
 func (s *Server) handleDurationTrace(w http.ResponseWriter, r *http.Request, pattern string, line, endLine int) {
 	if endLine <= 0 {
@@ -336,6 +360,8 @@ func (s *Server) handleDurationTrace(w http.ResponseWriter, r *http.Request, pat
 	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 	debugflag.Printf("Unregistered duration trace: %s:%d-%d", pattern, line, endLine)
 }
+
+
 
 func (s *Server) HandleTraceList(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
@@ -380,6 +406,7 @@ func (s *Server) HandleTraceList(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+
 func (s *Server) HandleTraceAll(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "DELETE, OPTIONS")
@@ -395,17 +422,21 @@ func (s *Server) HandleTraceAll(w http.ResponseWriter, r *http.Request) {
 	}
 
 	removed, err := s.manager.RemoveAll()
-	removed += s.globalMonitor.Clear()
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "", fmt.Sprintf("failed to remove all traces: %v", err))
 		return
 	}
+	removed += s.globalMonitor.Clear()
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"status": "ok", "removed": removed})
+	if err := json.NewEncoder(w).Encode(map[string]any{"status": "ok", "removed": removed}); err != nil {
+		debugflag.Printf("failed to encode trace/all response: %v", err)
+	}
 	debugflag.Printf("Removed all traces: %d", removed)
 }
 
+
 func (s *Server) HandleTraceStatus(w http.ResponseWriter, r *http.Request) {
+
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
@@ -474,6 +505,7 @@ func (s *Server) HandleTraceStatus(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+
 func (s *Server) HandleVariableInformation(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
@@ -535,6 +567,7 @@ func (s *Server) HandleVariableInformation(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+
 func (s *Server) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -555,6 +588,7 @@ func (s *Server) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	for {
+
 		var req Request
 		err := conn.ReadJSON(&req)
 		if err != nil {
@@ -563,6 +597,7 @@ func (s *Server) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 			}
 			break
 		}
+
 
 		var resp Response
 		switch req.Action {
@@ -595,11 +630,25 @@ func (s *Server) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 			}
 
 		case ActionUnregister:
+
 			p := req.Point
 			fName := ""
 			if p.Function != nil {
 				fName = p.Function.Name
 			}
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 			if p.Address != 0 {
 				removePointByAddress := s.removePointByAddressFn
@@ -622,16 +671,29 @@ func (s *Server) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 			}
 
 		case ActionRegisterGlobal:
-			s.globalMonitor.Register(req.Point.VariableNames, req.Point.Line)
-			resp = Response{Status: "success"}
+
+
+
+
+
+			if len(req.Point.VariableNames) == 0 {
+				resp = Response{Status: "error", Message: "register_global_monitor: point.variable_names must not be empty"}
+			} else if req.Point.Line <= 0 {
+				resp = Response{Status: "error", Message: "register_global_monitor: point.line (interval in ms) must be > 0"}
+			} else {
+				s.globalMonitor.Register(req.Point.VariableNames, req.Point.Line)
+				resp = Response{Status: "success"}
+			}
 
 		case ActionUnregisterGlobal:
 			s.globalMonitor.Unregister(req.Point.VariableNames)
 			resp = Response{Status: "success"}
 
 		default:
+
 			continue
 		}
+
 
 		client.mu.Lock()
 		writeErr := conn.WriteJSON(resp)
@@ -656,7 +718,10 @@ func writeJSONError(w http.ResponseWriter, statusCode int, code, message string)
 	_ = json.NewEncoder(w).Encode(Response{Status: "error", Code: code, Message: message})
 }
 
+
 func (s *Server) Broadcast(data harvest.ReportData) {
+
+
 
 	reportData := map[string]interface{}{
 		"function_name": data.FunctionName,
@@ -694,6 +759,7 @@ func (s *Server) Broadcast(data harvest.ReportData) {
 	}
 }
 
+
 func (s *Server) HandleRateLimitStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
@@ -719,6 +785,7 @@ func (s *Server) HandleRateLimitStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(resp)
 }
+
 
 func (s *Server) HandleRateLimitUpdate(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")

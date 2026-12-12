@@ -177,6 +177,7 @@ func readCString(buf []byte) string {
 	return string(buf)
 }
 
+
 func FindFunc(pc uint64) *funcInfo {
 	f := findfunc(uintptr(pc))
 	if f.valid() {
@@ -189,8 +190,12 @@ func (f funcInfo) valid() bool {
 	return f._func != nil
 }
 
+
 func (f *funcInfo) Entry() uint64 {
 	return uint64(f.entryOff) + uint64(f.datap.text) // entryOff is relative to text? Wait, let's verify symtab.go
+
+
+
 }
 func instructionSizeAtPC(pc uintptr) (uintptr, error) {
 	if runtime.GOARCH != "amd64" {
@@ -198,6 +203,7 @@ func instructionSizeAtPC(pc uintptr) (uintptr, error) {
 	}
 
 	const window = 15
+
 	bytes := unsafe.Slice((*byte)(unsafe.Pointer(pc)), window)
 	inst, err := x86asm.Decode(bytes, 64)
 	if err != nil {

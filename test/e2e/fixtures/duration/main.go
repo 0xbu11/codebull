@@ -6,6 +6,9 @@ import (
 	_ "github.com/0xbu11/codebull"
 )
 
+
+
+
 //go:noinline
 func work(n int) int {
 	sum := 0 // duration-entry

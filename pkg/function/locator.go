@@ -16,6 +16,7 @@ import (
 	"github.com/0xbu11/codebull/pkg/variable"
 )
 
+
 type Locator struct {
 	Data           *dwarf.Data
 	Reader         *variable.BinaryReader
@@ -26,6 +27,7 @@ type Locator struct {
 	funcCache      map[string]*Function
 	globalVarCache map[string]*variable.Variable
 }
+
 
 func NewLocator(data *dwarf.Data, reader *variable.BinaryReader, debugLoc, debugLocLists, debugAddr []byte) *Locator {
 	return &Locator{
@@ -38,6 +40,7 @@ func NewLocator(data *dwarf.Data, reader *variable.BinaryReader, debugLoc, debug
 		globalVarCache: make(map[string]*variable.Variable),
 	}
 }
+
 
 func NewLocatorForSelf() (*Locator, error) {
 	path, err := os.Executable()
@@ -73,6 +76,7 @@ func NewLocatorForSelf() (*Locator, error) {
 	return NewLocator(d, nil, debugLoc, debugLocLists, debugAddr), nil
 }
 
+
 func (l *Locator) GetFunction(funcName string) (*Function, error) {
 	l.mu.RLock()
 	if fn, ok := l.funcCache[funcName]; ok {
@@ -84,9 +88,15 @@ func (l *Locator) GetFunction(funcName string) (*Function, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
+
 	if fn, ok := l.funcCache[funcName]; ok {
 		return fn, nil
 	}
+
+
+
+
+
 
 	fn, err := l.scanFunctions(funcName, false)
 	if err != nil {
@@ -99,6 +109,9 @@ func (l *Locator) GetFunction(funcName string) (*Function, error) {
 	l.funcCache[funcName] = fn
 	return fn, nil
 }
+
+
+
 
 func (l *Locator) scanFunctions(funcName string, normalized bool) (*Function, error) {
 	reader := l.Data.Reader()
@@ -141,6 +154,7 @@ const (
 				continue
 			}
 
+
 			if matchFuncName(name, funcName, normalized) {
 				fn := &Function{
 					Name:   name,
@@ -161,21 +175,25 @@ const (
 					fn.StackFrameSize = variable.FindFuncMaxSPDelta(fn.Entry)
 				}
 
+
 				if l.Reader != nil && fn.Entry > 0 {
 					prologue, morestackAddr, err := AnalyzePrologue(l.Reader, fn.Entry)
 					if err == nil {
 						fn.Prologue = prologue
 						fn.MorestackAddr = morestackAddr
 					} else {
+
 						debugflag.Printf("Prologue analysis failed: %v", err)
 					}
 				}
+
 
 				vars, err := l.scanVariables(reader, entry, cuBase, addrBase, locListsBase)
 				if err != nil {
 					return nil, err
 				}
 				fn.Variables = vars
+
 
 				regsUsedMap := make(map[uint64]struct{})
 				for _, v := range vars {
@@ -202,7 +220,9 @@ const (
 	return nil, fmt.Errorf("function not found: %s", funcName)
 }
 
+
 func (l *Locator) GetLineAddress(funcName string, line int) (uint64, error) {
+
 	fn, err := l.GetFunction(funcName)
 	if err != nil {
 		return 0, err
@@ -210,6 +230,8 @@ func (l *Locator) GetLineAddress(funcName string, line int) (uint64, error) {
 	if fn.Entry == 0 || fn.End == 0 {
 		return 0, fmt.Errorf("function %s has no text range", funcName)
 	}
+
+
 
 	reader := l.Data.Reader()
 	for {
@@ -225,11 +247,27 @@ func (l *Locator) GetLineAddress(funcName string, line int) (uint64, error) {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 			ranges, err := l.Data.Ranges(entry)
 			if err != nil {
+
+
+
 				reader.SkipChildren()
 				continue
 			}
+
 
 			foundCU := false
 			for _, r := range ranges {
@@ -240,6 +278,7 @@ func (l *Locator) GetLineAddress(funcName string, line int) (uint64, error) {
 			}
 
 			if foundCU {
+
 				lr, err := l.Data.LineReader(entry)
 				if err != nil {
 					return 0, fmt.Errorf("failed to get line reader: %w", err)
@@ -248,7 +287,10 @@ func (l *Locator) GetLineAddress(funcName string, line int) (uint64, error) {
 					return 0, fmt.Errorf("no line table for CU")
 				}
 
+
 				var ent dwarf.LineEntry
+
+
 				for {
 					if err := lr.Next(&ent); err != nil {
 						if err == io.EOF {
@@ -261,8 +303,13 @@ func (l *Locator) GetLineAddress(funcName string, line int) (uint64, error) {
 						continue
 					}
 					if ent.Address >= fn.End {
+
 						break
 					}
+
+
+
+
 
 					if ent.Line == line {
 						return ent.Address, nil
@@ -272,6 +319,7 @@ func (l *Locator) GetLineAddress(funcName string, line int) (uint64, error) {
 			}
 		}
 
+
 		if entry.Tag == dwarf.TagCompileUnit && entry.Children {
 			reader.SkipChildren()
 		}
@@ -280,11 +328,14 @@ func (l *Locator) GetLineAddress(funcName string, line int) (uint64, error) {
 	return 0, fmt.Errorf("compile unit for function %s not found", funcName)
 }
 
+
+
 func (l *Locator) LocateVariables(funcName string, pc uint64) ([]*variable.Variable, error) {
 	fn, err := l.GetFunction(funcName)
 	if err != nil {
 		return nil, err
 	}
+
 	return fn.Variables, nil
 }
 
@@ -324,10 +375,14 @@ func (l *Locator) scanVariables(reader *dwarf.Reader, funcEntry *dwarf.Entry, ba
 			}
 
 
+
+
 			typeOffset, _ := entry.Val(dwarf.AttrType).(dwarf.Offset)
 			typ, err := l.Data.Type(typeOffset)
 			if err != nil {
+
 			}
+
 
 			locField := entry.Val(dwarf.AttrLocation)
 			locDesc := ""
@@ -340,6 +395,7 @@ func (l *Locator) scanVariables(reader *dwarf.Reader, funcEntry *dwarf.Entry, ba
 				locDesc = "Simple Loc"
 			} else if locOffset, ok := locField.(int64); ok {
 				locDesc = fmt.Sprintf("LocList at 0x%x", locOffset)
+
 				list, err := l.parseLocationList(locOffset, base, addrBase, locListsBase)
 				if err == nil {
 					locList = list
@@ -369,6 +425,7 @@ func (l *Locator) parseLocationList(offset int64, base, addrBase, locListsBase u
 
 	actualOffset := offset
 	if isDWARF5 {
+
 		actualOffset += int64(locListsBase)
 	}
 
@@ -381,6 +438,7 @@ func (l *Locator) parseLocationList(offset int64, base, addrBase, locListsBase u
 	currentBase := base
 
 	if !isDWARF5 {
+
 		for {
 			var lowPC, highPC uint64
 			if err := binary.Read(buf, binary.LittleEndian, &lowPC); err != nil {
@@ -419,6 +477,8 @@ func (l *Locator) parseLocationList(offset int64, base, addrBase, locListsBase u
 			})
 		}
 	} else {
+
+
 		const (
 			DW_LLE_end_of_list      = 0x00
 			DW_LLE_base_addressx    = 0x01
@@ -519,6 +579,7 @@ func (l *Locator) parseLocationList(offset int64, base, addrBase, locListsBase u
 					currentBase = addr
 				}
 			default:
+
 				return entries, nil
 			}
 		}
@@ -531,12 +592,14 @@ func (l *Locator) readDebugAddr(addrBase, index uint64) (uint64, error) {
 	if len(l.DebugAddr) == 0 {
 		return 0, fmt.Errorf("no .debug_addr")
 	}
+
 	off := addrBase + index*8
 	if off+8 > uint64(len(l.DebugAddr)) {
 		return 0, fmt.Errorf("index %d out of bounds in .debug_addr (off=%d len=%d)", index, off, len(l.DebugAddr))
 	}
 	return binary.LittleEndian.Uint64(l.DebugAddr[off:]), nil
 }
+
 
 func (l *Locator) GetGlobalVariable(varName string) (*variable.Variable, error) {
 	l.mu.RLock()
@@ -552,6 +615,7 @@ func (l *Locator) GetGlobalVariable(varName string) (*variable.Variable, error) 
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	
+
 	if v, ok := l.globalVarCache[varName]; ok {
 		if v == nil {
 			return nil, fmt.Errorf("global variable not found: %s", varName)
@@ -577,6 +641,7 @@ func (l *Locator) GetGlobalVariable(varName string) (*variable.Variable, error) 
 			continue // We don't skip children, we want to look inside CUs
 		}
 
+
 		if entry.Tag == dwarf.TagSubprogram {
 			if entry.Children {
 				reader.SkipChildren()
@@ -587,17 +652,20 @@ func (l *Locator) GetGlobalVariable(varName string) (*variable.Variable, error) 
 		if entry.Tag == dwarf.TagVariable {
 			name, ok := entry.Val(dwarf.AttrName).(string)
 			if ok && name == varName {
+
 				typeOffset, _ := entry.Val(dwarf.AttrType).(dwarf.Offset)
 				typ, _ := l.Data.Type(typeOffset)
 
 				locField := entry.Val(dwarf.AttrLocation)
 				if locBlock, ok := locField.([]byte); ok {
+
 					if len(locBlock) == 9 && locBlock[0] == 0x03 {
 						addr := binary.LittleEndian.Uint64(locBlock[1:])
 						v := variable.NewVariable(name, addr, typ, "Global", locBlock)
 						l.globalVarCache[varName] = v
 						return v.Clone(), nil
 					} else {
+
 						v := variable.NewVariable(name, 0, typ, "Global (Complex Loc)", locBlock)
 						l.globalVarCache[varName] = v
 						return v.Clone(), nil

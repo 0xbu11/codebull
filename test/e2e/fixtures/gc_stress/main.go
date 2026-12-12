@@ -8,6 +8,8 @@ import (
 	_ "github.com/0xbu11/codebull"
 )
 
+
+
 func Work(id int, data string) {
 	s := fmt.Sprintf("work-%d-%s", id, data)
 	if len(s) > 100 {
@@ -16,13 +18,16 @@ func Work(id int, data string) {
 }
 
 func main() {
+
 	go func() {
 		for {
+
 			_ = make([]byte, 1024*1024)
 			runtime.GC()
 			time.Sleep(1 * Millisecond)
 		}
 	}()
+
 
 	fmt.Println("GC Stressor started, entering work loop...")
 	for i := 0; ; i++ {

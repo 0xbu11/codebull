@@ -10,6 +10,9 @@ import (
 	"github.com/0xbu11/codebull/pkg/ratelimit"
 )
 
+
+
+
 func (m *Manager) CreateDurationPoint(fileName, functionName string, line, endLine int, ratelimitCfg *ratelimit.Config) error {
 	if isBlacklisted(functionName) {
 		return fmt.Errorf("function %s is blacklisted for instrumentation (unsafe runtime function)", functionName)
@@ -39,6 +42,9 @@ func (m *Manager) CreateDurationPoint(fileName, functionName string, line, endLi
 
 	return m.createDurationPointLocked(fileName, fn, entryAddr, exitAddr, line, endLine, ratelimitCfg)
 }
+
+
+
 
 func (m *Manager) CreateDurationPointAtAddress(functionName string, entryAddr, exitAddr uint64, entryLine, endLine int, ratelimitCfg *ratelimit.Config) error {
 	if isBlacklisted(functionName) {
@@ -87,6 +93,8 @@ func (m *Manager) createDurationPointLocked(fileName string, fn *function.Functi
 	if entryAddr == exitAddr {
 		return fmt.Errorf("entry and end lines resolve to the same address 0x%x; the section is empty", entryAddr)
 	}
+
+
 	for _, addr := range []uint64{entryAddr, exitAddr} {
 		if IsPointActiveAtPC(addr) {
 			return fmt.Errorf("address 0x%x already has an active log point; remove it before adding a duration point", addr)
@@ -129,6 +137,8 @@ func (m *Manager) createDurationPointLocked(fileName string, fn *function.Functi
 	}
 	return nil
 }
+
+
 
 func (m *Manager) RemoveDurationPoint(functionName string, line, endLine int) error {
 	m.mu.Lock()

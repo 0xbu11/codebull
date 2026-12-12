@@ -6,17 +6,21 @@ import (
 	"debug/dwarf"
 )
 
+
 type VariableQuery struct {
 	FunctionName string `json:"function_name"`
 	Line         int    `json:"line"`
 }
 
+
 type VariableDTO struct {
 	Name string `json:"name"`
 	Type string `json:"type"`
+
 	ValueStr string        `json:"value_str,omitempty"`
 	Fields   []VariableDTO `json:"fields,omitempty"`
 }
+
 
 func BuildDTOs(vars []*Variable, maxLayer int) []VariableDTO {
 	if len(vars) == 0 {
@@ -54,17 +58,20 @@ func buildDTO(name string, t dwarf.Type, depth int, maxLayer int) VariableDTO {
 
 	resolved := resolveTypedef(t)
 	
+
 	if pt, ok := resolved.(*dwarf.PtrType); ok {
 		resolved = resolveTypedef(pt.Type)
 	}
 
 	if st, ok := resolved.(*dwarf.StructType); ok {
+
 		var dummy *Variable
 		if dummy.isSliceType(st) || dummy.isStringType(st) || dummy.isInterfaceType(st) {
 			return dto
 		}
 
 		for _, f := range st.Field {
+
 			dto.Fields = append(dto.Fields, buildDTO(f.Name, f.Type, depth+1, maxLayer))
 		}
 	}

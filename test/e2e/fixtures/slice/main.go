@@ -14,25 +14,30 @@ type item struct {
 
 //go:noinline
 func SliceTarget(n int) {
+
 	ints := make([]int, n)
 	for i := 0; i < n; i++ {
 		ints[i] = i * 10
 	}
+
 
 	strings := []string{"hello", "world", "slice"}
 	if n > len(strings) {
 		strings = append(strings, "extra")
 	}
 
+
 	structs := []item{
 		{ID: 1, Name: "first"},
 		{ID: 2, Name: "second"},
 	}
 
+
 	nested := [][]int{
 		{1, 2},
 		{3, 4, 5},
 	}
+
 
 	large := make([]int, 200)
 	for i := 0; i < 200; i++ {

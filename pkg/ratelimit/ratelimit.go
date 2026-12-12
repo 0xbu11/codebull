@@ -2,9 +2,12 @@ package ratelimit
 
 import "time"
 
+
 type Limiter interface {
+
 	Allow() bool
 }
+
 
 type Config struct {
 	Algorithm string        `json:"algorithm"`

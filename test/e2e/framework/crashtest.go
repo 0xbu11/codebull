@@ -8,6 +8,8 @@ import (
 	"time"
 )
 
+
+
 type InstrumentSpec struct {
 	FixturePath   string   // e.g. "./fixtures/gc_stress/main.go"
 	Function      string   // e.g. "main.Work"
@@ -15,6 +17,7 @@ type InstrumentSpec struct {
 	VariableNames []string // variables to capture (optional)
 	RateLimit     *RateLimitConfig
 }
+
 
 func freeLoopbackAddr() string {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -25,6 +28,15 @@ func freeLoopbackAddr() string {
 	_ = ln.Close()
 	return addr
 }
+
+
+
+
+
+
+
+
+
 
 func RunInstrumentedFixture(t testing.TB, spec InstrumentSpec, window time.Duration) (crashed bool, report string) {
 	t.Helper()
@@ -39,6 +51,10 @@ func RunInstrumentedFixture(t testing.TB, spec InstrumentSpec, window time.Durat
 	t.Cleanup(cancel)
 
 	addr := freeLoopbackAddr()
+
+
+
+
 	env := []string{
 		"EGO_SHADOW_ADDR=" + addr,
 		"EGO_SHADOW_ALLOW_RECURSIVE=1",
@@ -53,6 +69,7 @@ func RunInstrumentedFixture(t testing.TB, spec InstrumentSpec, window time.Durat
 		}
 	})
 
+
 	time.Sleep(2 * time.Second)
 
 	if err := NewClient(addr).AddTracepoint(TraceRequest{
@@ -63,6 +80,7 @@ func RunInstrumentedFixture(t testing.TB, spec InstrumentSpec, window time.Durat
 	}); err != nil {
 		t.Fatalf("instrument %s:%d: %v", spec.Function, spec.Line, err)
 	}
+
 
 	exited := make(chan struct{})
 	go func() { _ = p.Wait(); close(exited) }()
@@ -76,11 +94,15 @@ func RunInstrumentedFixture(t testing.TB, spec InstrumentSpec, window time.Durat
 		crashed = p.Crashed()
 	}
 
+
 	if crashed {
 		time.Sleep(300 * time.Millisecond)
 	}
 	return crashed, p.CrashReport()
 }
+
+
+
 
 func AssertNoCrashUnderInstrumentation(t testing.TB, spec InstrumentSpec, window time.Duration) {
 	t.Helper()

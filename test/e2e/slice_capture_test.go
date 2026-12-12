@@ -29,6 +29,7 @@ func TestSliceCapture(t *testing.T) {
 
 	fixtureBin := filepath.Join(os.TempDir(), "ego-shadow-slice-test")
 	
+
 	buildCmd := exec.Command("go", "build",
 		"-gcflags", "all=-N -l",
 		"-ldflags", "-w=0 -s=0 -compressdwarf=false",
@@ -40,6 +41,7 @@ func TestSliceCapture(t *testing.T) {
 		t.Fatalf("Build failed: %v\nOutput: %s", err, string(out))
 	}
 	defer os.Remove(fixtureBin)
+
 
 	listenAddr := freeLocalAddr(t)
 	cmd := exec.Command(fixtureBin)
@@ -59,12 +61,14 @@ func TestSliceCapture(t *testing.T) {
 
 	waitForHealth(t, "http://"+listenAddr+"/health", 5*time.Second)
 
+
 	u := url.URL{Scheme: "ws", Host: listenAddr, Path: "/ws"}
 	ws, _, err := websocket.DefaultDialer.Dial(u.String(), nil)
 	if err != nil {
 		t.Fatalf("Dial failed: %v", err)
 	}
 	defer ws.Close()
+
 
 	srcFile := filepath.Join(rootDir, "test", "e2e", "fixtures", "slice", "main.go")
 	line := findLineContaining(t, srcFile, "fmt.Printf(\"SliceTarget:")
@@ -95,6 +99,7 @@ func TestSliceCapture(t *testing.T) {
 		t.Fatalf("Register tracepoint failed: %s", resp.Message)
 	}
 
+
 	ws.SetReadDeadline(time.Now().Add(10 * time.Second))
 	for {
 		_, msg, err := ws.ReadMessage()
@@ -114,6 +119,7 @@ func TestSliceCapture(t *testing.T) {
 			n := mustReadIntVar(t, vars, "n")
 			t.Logf("Verifying trace for n=%d", n)
 
+
 			intsVar := mustFindVarMap(t, vars, "ints")
 			if intsVar["value"] != fmt.Sprintf("len=%d", n) {
 				t.Errorf("ints: expected value len=%d, got %v", n, intsVar["value"])
@@ -124,6 +130,7 @@ func TestSliceCapture(t *testing.T) {
 					t.Errorf("ints[%d]: expected %d, got %d", i, i*10, val)
 				}
 			}
+
 
 			stringsVar := mustFindVarMap(t, vars, "strings")
 			expLen := int64(3)
@@ -138,6 +145,7 @@ func TestSliceCapture(t *testing.T) {
 				t.Errorf("strings[0]: expected hello, got %s", s0)
 			}
 
+
 			structsVar := mustFindVarMap(t, vars, "structs")
 			s1 := mustFindChildMap(t, structsVar, "[1]")
 			s1ID := mustReadChildIntVar(t, s1, "ID")
@@ -146,12 +154,14 @@ func TestSliceCapture(t *testing.T) {
 				t.Errorf("structs[1]: expected {2, second}, got {%d, %s}", s1ID, s1Name)
 			}
 
+
 			nestedVar := mustFindVarMap(t, vars, "nested")
 			row1 := mustFindChildMap(t, nestedVar, "[1]")
 			row1_2 := mustReadChildIntVar(t, row1, "[2]")
 			if row1_2 != 5 {
 				t.Errorf("nested[1][2]: expected 5, got %d", row1_2)
 			}
+
 
 			largeVar := mustFindVarMap(t, vars, "large")
 			if largeVar["value"] != "len=200" {

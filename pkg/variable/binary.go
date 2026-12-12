@@ -8,10 +8,12 @@ import (
 	"os"
 )
 
+
 type BinaryReader struct {
 	file *os.File
 	elf  *elf.File
 }
+
 
 func NewBinaryReader() (*BinaryReader, error) {
 	exePath, err := os.Executable()
@@ -36,12 +38,15 @@ func NewBinaryReader() (*BinaryReader, error) {
 	}, nil
 }
 
+
 func (r *BinaryReader) ReadInstructions(addr uint64, size int) ([]byte, error) {
+
 	for _, sect := range r.elf.Sections {
 		if sect.Type != elf.SHT_PROGBITS {
 			continue
 		}
 		if addr >= sect.Addr && addr < sect.Addr+sect.Size {
+
 			offset := int64(addr - sect.Addr)
 			b := make([]byte, size)
 			n, err := sect.ReadAt(b, offset)

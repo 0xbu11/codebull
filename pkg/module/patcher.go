@@ -166,6 +166,7 @@ func overlayPCRange(entries []PCDataEntry, start, end uintptr, val int32) []PCDa
 	}
 	out = append(out, iv{start, end, val})
 	sort.Slice(out, func(i, j int) bool { return out[i].s < out[j].s })
+
 	res := make([]PCDataEntry, 0, len(out))
 	for _, x := range out {
 		if n := len(res); n > 0 && res[n-1].Value == x.v {
@@ -431,6 +432,7 @@ func safePCDataValue1(f funcInfo, table uint32, pc uintptr) (value int32, err er
 
 func createPclnTable(origFunc funcInfo, delta int64, mapping []PCMapEntry, trampolines []TrampolineInfo, tail tailInfo, newSize uint32, prologueShift int, newEntry uintptr) ([]byte, uintptr, error) {
 	var newTablesData []byte
+
 	newTablesData = append(newTablesData, 0)
 
 	name := funcname(origFunc)
@@ -454,11 +456,13 @@ func createPclnTable(origFunc funcInfo, delta int64, mapping []PCMapEntry, tramp
 		if (offset == 0 || offset == 0xFFFFFFFF) &&
 			i != uint32(_PCDATA_StackMapIndex) &&
 			i != uint32(_PCDATA_UnsafePoint) {
+
 			newPcDataOffsets[i] = 0
 			continue
 		}
 		oldBytes := readPclnBytes(origFunc.datap, offset, int(i), mapping, trampolines, tail, newSize, prologueShift, strat, origFunc._func.entryOff, newEntry)
 		if len(oldBytes) == 0 {
+
 			newPcDataOffsets[i] = 0
 			continue
 		}
@@ -607,6 +611,7 @@ func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapE
 				appendStaged(e.Offset, e.Value, sourceOriginal)
 				entIdx++
 			}
+
 			for entIdx < len(entries) && entries[entIdx].Offset <= tEnd {
 				entIdx++
 			}
@@ -627,23 +632,29 @@ func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapE
 			}
 
 			if strategy == InjectStackDelta {
+
 				appendStaged(tStart, valBefore, sourceTrampStart)
 				appendStaged(tEnd, valBefore+int32(t.StackDelta), sourceTrampBody)
 			} else {
 				appendStaged(tStart, valBefore, sourceTrampStart)
 				if table == int(_PCDATA_UnsafePoint) {
+
 					if tEnd > tStart+1 {
 						appendStaged(tStart+1, valBefore, sourceTrampStart)
 						appendStaged(tEnd, -2, sourceTrampBody)
 					} else {
+
 						appendStaged(tEnd, valBefore, sourceTrampBody)
 					}
 				} else if table == int(_PCDATA_StackMapIndex) {
+
 					appendStaged(tEnd, valBefore, sourceTrampBody)
 				} else {
+
 					appendStaged(tEnd, valBefore, sourceTrampBody)
 				}
 				if valAfter != valBefore {
+
 					appendStaged(tEnd+1, valAfter, sourceTrampEnd)
 				}
 			}
@@ -713,8 +724,10 @@ func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapE
 		tailStart, tailEnd := tail.tailStart, uintptr(newSize)
 		switch {
 		case table == int(_PCDATA_UnsafePoint):
+
 			entries = overlayPCRange(entries, tailStart, tailEnd, _PCDATA_UnsafePointUnsafe)
 		case table == -1 && strategy == InjectStackDelta:
+
 			var body int32
 			for _, e := range origEntries {
 				if e.Value > body {
@@ -722,6 +735,7 @@ func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapE
 				}
 			}
 			entries = overlayPCRange(entries, tailStart, tailEnd, body)
+
 			entries = overlayPCRange(entries, tail.stubStart, tail.stubEnd, body+ptrSize)
 		}
 	}
@@ -731,6 +745,7 @@ func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapE
 	}
 
 	if len(entries) == 0 && table >= 0 {
+
 		return nil
 	}
 	encoded, err := encodePCDataEntries(entries)
@@ -1070,6 +1085,7 @@ func addModule(md *moduledata) {
 	if found {
 		debugflag.Printf("PATCHER: Success! Module %s (0x%x) found in activeModules", md.modulename, md.text)
 	} else {
+
 		debugflag.Printf("PATCHER: Module %s (0x%x) linked; activeModules has not refreshed yet", md.modulename, md.text)
 	}
 }

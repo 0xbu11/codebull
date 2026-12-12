@@ -8,11 +8,14 @@ import (
 	_ "github.com/0xbu11/codebull"
 )
 
+
+
 func TightLoop(n int) int {
 	sum := 0
 	for i := 0; i < n; i++ {
 		sum += i
 		if i % 1000000 == 0 {
+
 			sum ^= i
 		}
 	}
@@ -20,9 +23,11 @@ func TightLoop(n int) int {
 }
 
 func main() {
+
 	
 	fmt.Println("Starting preemption test...")
 	
+
 	go func() {
 		for {
 			time.Sleep(1 * time.Microsecond)

@@ -25,6 +25,14 @@ SHADOW_API int enableShadowFunction(uint64_t fromAddr, uint64_t toAddr);
 
 
 
+
+
+
+
+
+
+
+
 SHADOW_API int CopyFunction(void* start, void* end, void* funcBytes, size_t funcSize, void** outNewAddr, size_t* outSize, void* collectAddrs, size_t collectCount, void* collectorAddr, size_t* outPrologueShift);
 
 

@@ -90,10 +90,12 @@ func ensureManagerAndMux() (*http.ServeMux, error) {
 	return mux, nil
 }
 
+
 func RegisterFunction(fn *function.Function) error {
 	if DefaultManager == nil {
 		var err error
 		DefaultManager, err = instrument.NewManager()
+
 		if DefaultManager == nil {
 			return fmt.Errorf("failed to initialize manager: %v", err)
 		}

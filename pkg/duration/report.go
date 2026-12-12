@@ -6,6 +6,7 @@ import (
 	"github.com/0xbu11/codebull/pkg/ratelimit"
 )
 
+
 type Sample struct {
 	FunctionName string
 	EntryLine    int
@@ -16,9 +17,15 @@ type Sample struct {
 	ExitPC       uint64
 }
 
+
+
+
 var onSample func(Sample)
 
+
 func SetOnSample(fn func(Sample)) { onSample = fn }
+
+
 
 var sampleCh = make(chan Sample, 4096)
 
@@ -38,6 +45,9 @@ func emitSample(meta *PointMeta, gid, durationNs int64) {
 		cDroppedSamples.Add(1)
 	}
 }
+
+
+
 
 func sampleLoop() {
 	for s := range sampleCh {

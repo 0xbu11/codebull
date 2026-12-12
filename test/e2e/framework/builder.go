@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 )
 
+
 func BuildFixture(fixturePath string) (string, error) {
 	absPath, err := filepath.Abs(fixturePath)
 	if err != nil {

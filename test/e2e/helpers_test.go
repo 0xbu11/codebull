@@ -314,10 +314,12 @@ func mustReadComplexVar(t *testing.T, vars []any, name string) (float64, float64
 		if len(valStr) >= 7 && valStr[:7] == "<Error:" {
 			t.Fatalf("variable %q unreadable: %s", name, valStr)
 		}
+
 		valStr = strings.TrimSpace(valStr)
 		valStr = strings.TrimPrefix(valStr, "(")
 		valStr = strings.TrimSuffix(valStr, ")")
 		valStr = strings.TrimSuffix(valStr, "i")
+
 
 		split := -1
 		for i := 1; i < len(valStr); i++ {

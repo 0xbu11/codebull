@@ -1,3 +1,6 @@
+
+
+
 package main
 
 import (
@@ -27,6 +30,7 @@ type nextHandler struct{}
 
 //go:noinline
 func (nextHandler) Serve(ctx context.Context, w WriterIface, r *Msg) (int, error) {
+
 	if len(r.Question) == 0 || r.Question[0] != "q" {
 		fmt.Fprintln(os.Stderr, "FIXTURE_CORRUPT: bad Msg in next handler")
 		os.Exit(3)
@@ -37,6 +41,9 @@ func (nextHandler) Serve(ctx context.Context, w WriterIface, r *Msg) (int, error
 	return int(r.ID & 0xff), nil
 }
 
+
+
+
 //go:noinline
 func NextOrFailure(name string, next Handler, ctx context.Context, w WriterIface, r *Msg) (int, error) {
 	if name != "big" || r == nil || len(r.Question) == 0 || r.Question[0] != "q" { // nof-entry
@@ -45,6 +52,7 @@ func NextOrFailure(name string, next Handler, ctx context.Context, w WriterIface
 	}
 	return next.Serve(ctx, w, r)
 }
+
 
 type BigPlugin struct {
 	A, B, C, D, E, F, G, H uint64
@@ -83,6 +91,8 @@ func (k BigPlugin) Serve(ctx context.Context, w WriterIface, r *Msg) (int, error
 		_ = grow(200 + n)
 	}
 	if !lightMode && r.ID%251 == 0 {
+
+
 		_ = debug.Stack()
 		tracebacks.Add(1)
 	}

@@ -17,9 +17,24 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+
+
+
+
+
+
 func TestLargeValueReceiverProbe(t *testing.T) {
+
+
+
 	runBigRecv(t, nil, true)
 }
+
+
+
+
+
+
 
 func TestNinthArgRegisterPreserved(t *testing.T) {
 	runBigRecv(t, []string{"BIGRECV_LIGHT=1"}, true)
@@ -106,6 +121,8 @@ func runBigRecv(t *testing.T, extraEnv []string, shadowNOF bool) {
 		t.Fatalf("tracepoint: %v", err)
 	}
 
+
+
 	if shadowNOF {
 		nofLine := findLineContaining(t, src, "// nof-entry")
 		if err := framework.NewClient(addr).AddTracepoint(framework.TraceRequest{
@@ -117,6 +134,8 @@ func runBigRecv(t *testing.T, extraEnv []string, shadowNOF bool) {
 
 	exited := make(chan struct{})
 	go func() { _ = p.Wait(); close(exited) }()
+
+
 	const minReports = 200
 	window := time.After(15 * time.Second)
 	tick := time.NewTicker(100 * time.Millisecond)

@@ -38,7 +38,7 @@ func (m *GlobalMonitorManager) Register(vars []string, intervalMs int) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	key := fmt.Sprintf("%v-%d", vars, intervalMs)
+	key := fmt.Sprintf("%q-%d", vars, intervalMs)
 	m.tasks[key] = &globalMonitorTask{
 		variables: vars,
 		interval:  time.Duration(intervalMs) * time.Millisecond,
@@ -48,13 +48,14 @@ func (m *GlobalMonitorManager) Register(vars []string, intervalMs int) {
 	if !m.running {
 		m.stopCh = make(chan struct{})
 		m.running = true
-		go m.run()
+		go m.run(m.stopCh)
 	}
 }
 
 func (m *GlobalMonitorManager) Unregister(vars []string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
 
 	for k, t := range m.tasks {
 		if sliceEqual(t.variables, vars) {
@@ -68,10 +69,12 @@ func (m *GlobalMonitorManager) Unregister(vars []string) {
 	}
 }
 
+
 type GlobalMonitorInfo struct {
 	VariableNames []string `json:"variable_names"`
 	IntervalMs    int      `json:"interval_ms"`
 }
+
 
 func (m *GlobalMonitorManager) List() []GlobalMonitorInfo {
 	m.mu.Lock()
@@ -89,6 +92,7 @@ func (m *GlobalMonitorManager) List() []GlobalMonitorInfo {
 	return out
 }
 
+
 func (m *GlobalMonitorManager) Clear() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -101,14 +105,14 @@ func (m *GlobalMonitorManager) Clear() int {
 	return n
 }
 
-func (m *GlobalMonitorManager) run() {
+func (m *GlobalMonitorManager) run(stopCh <-chan struct{}) {
 	debugflag.Println("Global Monitor Worker started")
 	ticker := time.NewTicker(200 * time.Millisecond) // Heartbeat
 	defer ticker.Stop()
 
 	for {
 		select {
-		case <-m.stopCh:
+		case <-stopCh:
 			debugflag.Println("Global Monitor Worker stopped")
 			return
 		case now := <-ticker.C:
@@ -131,7 +135,7 @@ func (m *GlobalMonitorManager) run() {
 
 func (m *GlobalMonitorManager) collectAndReport(t *globalMonitorTask) {
 	var reportVars []harvest.VariableValue
-	
+
 	for _, name := range t.variables {
 		gv, err := m.locator.GetGlobalVariable(name)
 		if err != nil {
@@ -143,15 +147,16 @@ func (m *GlobalMonitorManager) collectAndReport(t *globalMonitorTask) {
 			continue
 		}
 
+
 		addr, err := gv.Evaluate(nil, 0, 0)
 		if err == nil {
 			gv.Addr = addr
 		}
-		
+
 		if gv.Addr != 0 {
 			gv.LoadValue()
 		}
-		
+
 		reportVars = append(reportVars, harvest.ToVariableValue(gv))
 	}
 

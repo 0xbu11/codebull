@@ -10,6 +10,10 @@ import (
 	"github.com/0xbu11/codebull/pkg/debugflag"
 )
 
+
+
+
+
 const (
 	DW_OP_addr           = 0x03
 	DW_OP_reg0           = 0x50
@@ -21,6 +25,7 @@ const (
 	DW_OP_bregx          = 0x92
 	DW_OP_call_frame_cfa = 0x9c
 )
+
 
 func (v *Variable) GetRegsUsed() ([]uint64, error) {
 	if len(v.Location) == 0 {
@@ -64,11 +69,13 @@ func (v *Variable) GetRegsUsed() ([]uint64, error) {
 			}
 
 		case opcode == DW_OP_fbreg:
+
 			if _, err := ReadSLEB128(buf); err != nil {
 				return nil, err
 			}
 
 		case opcode == DW_OP_addr:
+
 			if buf.Len() < 8 {
 				return nil, fmt.Errorf("insufficient data for DW_OP_addr")
 			}
@@ -76,7 +83,10 @@ func (v *Variable) GetRegsUsed() ([]uint64, error) {
 
 		case opcode == DW_OP_call_frame_cfa:
 
+
 		default:
+
+
 		}
 	}
 
@@ -110,12 +120,14 @@ func decodeSimpleLocation(loc []byte) (string, error) {
 
 	switch opcode {
 	case DW_OP_addr:
+
 		var addr uint64
 		if err := binary.Read(buf, binary.LittleEndian, &addr); err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("Addr: 0x%x", addr), nil
 	case DW_OP_fbreg:
+
 		offset, _ := ReadSLEB128(buf)
 		return fmt.Sprintf("FBReg + %d", offset), nil
 	case DW_OP_call_frame_cfa:
@@ -145,15 +157,20 @@ func ReadSLEB128(b *bytes.Buffer) (int64, error) {
 	return result, nil
 }
 
+
 type Regs interface {
 	Get(dwarfReg uint64) (uint64, error)
 }
 
 
+
+
 func (v *Variable) Evaluate(regs Regs, frameBase uint64, currPC uint64) (uint64, error) {
+
 	var locExpr []byte
 
 	if len(v.LocList) > 0 {
+
 		found := false
 		for _, entry := range v.LocList {
 			if currPC >= entry.LowPC && currPC < entry.HighPC {

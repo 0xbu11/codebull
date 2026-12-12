@@ -18,6 +18,10 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+
+
+
+
 func TestDurationE2E(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("Only supported on Linux")
@@ -56,6 +60,7 @@ func TestDurationE2E(t *testing.T) {
 	base := "http://" + listenAddr
 	waitForHealth(t, base+"/health", 5*time.Second)
 
+
 	healthResp, err := http.Get(base + "/health")
 	if err != nil {
 		t.Fatalf("health: %v", err)
@@ -76,6 +81,7 @@ func TestDurationE2E(t *testing.T) {
 	}
 	defer ws.Close()
 
+
 	registerURL := fmt.Sprintf("%s/trace?pattern=main.work&line=%d&type=duration&end_line=%d",
 		base, entryLine, exitLine)
 	resp, err := http.Get(registerURL)
@@ -90,6 +96,7 @@ func TestDurationE2E(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || regBody["status"] != "ok" {
 		t.Fatalf("register failed: HTTP %d %v", resp.StatusCode, regBody)
 	}
+
 
 	ws.SetReadDeadline(time.Now().Add(15 * time.Second))
 	var durationNs int64
@@ -135,6 +142,7 @@ func TestDurationE2E(t *testing.T) {
 		break
 	}
 
+
 	if durationNs < int64(5*time.Millisecond) {
 		t.Fatalf("__duration_ns = %d, want >= 5ms", durationNs)
 	}
@@ -142,6 +150,7 @@ func TestDurationE2E(t *testing.T) {
 		t.Fatalf("__goid = %d, want > 0", goid)
 	}
 	t.Logf("sample: goid=%d duration=%.3fms", goid, float64(durationNs)/1e6)
+
 
 	statusURL := fmt.Sprintf("%s/trace/status?pattern=main.work&line=%d", base, entryLine)
 	resp, err = http.Get(statusURL)
@@ -167,6 +176,7 @@ func TestDurationE2E(t *testing.T) {
 		t.Fatalf("duration.completed = %v, want >= 1", dur["completed"])
 	}
 	t.Logf("duration status: %v", dur)
+
 
 	deleteURL := fmt.Sprintf("%s/trace?pattern=main.work&line=%d&type=duration&end_line=%d",
 		base, entryLine, exitLine)

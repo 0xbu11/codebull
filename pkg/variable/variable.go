@@ -24,13 +24,17 @@ const (
 	sliceCapFieldName   = "cap"
 )
 
+
 var MaxDepth = 5
+
+
 
 type Piece struct {
 	Size       int
 	IsRegister bool
 	ValOrAddr  uint64
 }
+
 
 type Variable struct {
 	Name       string
@@ -40,14 +44,20 @@ type Variable struct {
 	Value      constant.Value
 	Unreadable error
 
+
 	LocDescription string
 	Location       []byte     // Raw DWARF location expression (if simple)
 	LocList        []LocEntry // Location list entries (if location is a list)
 	Pieces         []Piece    // If the variable is split across multiple pieces
 
+
 	Children []*Variable
 	Len      int64
 	Cap      int64
+
+
+
+
 	capRead    bool
 	Base       uint64
 	stride     int64
@@ -56,6 +66,12 @@ type Variable struct {
 	IsRegister bool
 }
 
+
+
+
+
+
+
 func (v *Variable) ResetRuntimeState() {
 	v.Addr = 0
 	v.Value = nil
@@ -63,6 +79,9 @@ func (v *Variable) ResetRuntimeState() {
 	v.Children = nil
 	v.Base = 0
 	v.Pieces = nil
+
+
+
 	v.Len = 0
 	v.Cap = 0
 	v.capRead = false
@@ -72,6 +91,7 @@ func (v *Variable) ResetRuntimeState() {
 		v.initializeType()
 	}
 }
+
 
 func (v *Variable) Clone() *Variable {
 	newV := *v
@@ -89,11 +109,13 @@ func resolveTypedef(t dwarf.Type) dwarf.Type {
 	}
 }
 
+
 type LocEntry struct {
 	LowPC  uint64
 	HighPC uint64
 	Loc    []byte
 }
+
 
 func NewVariable(name string, addr uint64, typ dwarf.Type, locDesc string, location []byte) *Variable {
 	v := &Variable{
@@ -104,6 +126,7 @@ func NewVariable(name string, addr uint64, typ dwarf.Type, locDesc string, locat
 		Location:       location,
 	}
 
+
 	if typ != nil {
 		v.initializeType()
 	}
@@ -112,6 +135,7 @@ func NewVariable(name string, addr uint64, typ dwarf.Type, locDesc string, locat
 }
 
 func (v *Variable) initializeType() {
+
 	t := resolveTypedef(v.Type)
 
 	switch t := t.(type) {
@@ -130,7 +154,13 @@ func (v *Variable) initializeType() {
 			v.stride = t.ByteSize / t.Count
 		}
 	case *dwarf.StructType:
+
 		v.Kind = reflect.Struct
+
+
+
+
+
 
 
 		if v.isSliceType(t) {
@@ -152,6 +182,8 @@ func (v *Variable) initializeType() {
 			v.Kind = reflect.Float32
 		}
 	case *dwarf.ComplexType:
+
+
 		v.Kind = reflect.Complex128
 		if t.ByteSize == 8 {
 			v.Kind = reflect.Complex64
@@ -161,6 +193,7 @@ func (v *Variable) initializeType() {
 	case *dwarf.UnspecifiedType:
 		v.Kind = reflect.Invalid
 	default:
+
 	}
 }
 
@@ -168,6 +201,7 @@ func (v *Variable) isSliceType(t *dwarf.StructType) bool {
 	if len(t.Field) != 3 {
 		return false
 	}
+
 	hasArray := false
 	hasLen := false
 	hasCap := false
@@ -233,6 +267,9 @@ func isValidTypePtr(ptr uint64) bool {
 	return ptr >= types && ptr < etypes
 }
 
+
+
+
 const (
 	rtypeTFlagOffset = 20
 	rtypeKindOffset  = 23
@@ -240,6 +277,10 @@ const (
 	tflagExtraStar   = 1 << 1
 	kindMask         = (1 << 5) - 1
 )
+
+
+
+
 
 func resolveRuntimeTypeName(typePtr uint64) (string, uint64, bool) {
 	types, etypes, ok := agentModuleTypesRange()
@@ -265,6 +306,7 @@ func resolveRuntimeTypeName(typePtr uint64) (string, uint64, bool) {
 		return "", 0, false
 	}
 
+
 	head, err := readMemory(uintptr(nameAddr+1), 4)
 	if err != nil {
 		return "", 0, false
@@ -286,13 +328,23 @@ func resolveRuntimeTypeName(typePtr uint64) (string, uint64, bool) {
 	return name, kind, true
 }
 
+
+
 func formatInterfaceValue(actualTypePtr, typePtr, dataPtr uint64) string {
 	if name, kind, ok := resolveRuntimeTypeName(actualTypePtr); ok {
+
+
+
 		if kind == uint64(reflect.String) && dataPtr != 0 {
 			if s, ok := readBoxedString(dataPtr); ok {
 				return s
 			}
 		}
+
+
+
+
+
 		if s, ok := readBoxedScalar(kind, dataPtr); ok {
 			return fmt.Sprintf("%s(%s)", name, s)
 		}
@@ -300,6 +352,14 @@ func formatInterfaceValue(actualTypePtr, typePtr, dataPtr uint64) string {
 	}
 	return fmt.Sprintf("{type: 0x%x, data: 0x%x}", typePtr, dataPtr)
 }
+
+
+
+
+
+
+
+
 
 func readBoxedScalar(kind uint64, dataPtr uint64) (string, bool) {
 	if dataPtr == 0 {
@@ -332,12 +392,17 @@ func readBoxedScalar(kind uint64, dataPtr uint64) (string, bool) {
 	case reflect.Float64:
 		return strconv.FormatFloat(math.Float64frombits(raw), 'g', -1, 64), true
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+
 		shift := uint(64 - size*8)
 		return strconv.FormatInt(int64(raw<<shift)>>shift, 10), true
 	default:
 		return strconv.FormatUint(raw, 10), true
 	}
 }
+
+
+
+
 
 func readBoxedString(headerPtr uint64) (string, bool) {
 	strPtr, err := readUintRaw(headerPtr, 8)
@@ -362,9 +427,12 @@ func readBoxedString(headerPtr uint64) (string, bool) {
 }
 
 func (v *Variable) isInterfaceType(t *dwarf.StructType) bool {
+
+
 	if len(t.Field) != 2 {
 		return false
 	}
+
 	hasType := false
 	hasData := false
 	for _, f := range t.Field {
@@ -397,13 +465,19 @@ func (v *Variable) LoadValueInternal(depth int, visited map[uint64]struct{}) {
 	}
 	v.loaded = true
 
+
 	if depth > MaxDepth {
 		return
 	}
 
 
+
+
+
 	if v.IsRegister {
 		v.Value = constant.MakeUint64(v.Addr)
+
+
 		if v.Kind != reflect.Ptr && v.Kind != reflect.UnsafePointer {
 			return
 		}
@@ -425,6 +499,7 @@ func (v *Variable) LoadValueInternal(depth int, visited map[uint64]struct{}) {
 
 	switch v.Kind {
 	case reflect.Ptr, reflect.UnsafePointer:
+
 		var ptrVal uint64
 		if v.IsRegister {
 			ptrVal = v.Addr
@@ -437,6 +512,7 @@ func (v *Variable) LoadValueInternal(depth int, visited map[uint64]struct{}) {
 			}
 		}
 		v.Value = constant.MakeUint64(ptrVal)
+
 
 		ptrType, ok := resolveTypedef(v.Type).(*dwarf.PtrType)
 		if !ok || ptrType == nil {
@@ -470,6 +546,7 @@ func (v *Variable) LoadValueInternal(depth int, visited map[uint64]struct{}) {
 			for _, f := range st.Field {
 				child, err := v.toField(f)
 				if err != nil {
+
 					continue
 				}
 				child.Name = f.Name
@@ -603,6 +680,12 @@ func (v *Variable) LoadValueInternal(depth int, visited map[uint64]struct{}) {
 					}
 				}
 
+
+
+
+
+
+
 				v.Value = constant.MakeString(formatInterfaceValue(actualTypePtr, typePtr, dataPtr))
 			}
 		} else {
@@ -611,6 +694,7 @@ func (v *Variable) LoadValueInternal(depth int, visited map[uint64]struct{}) {
 
 	case reflect.String:
 		if st, ok := resolveTypedef(v.Type).(*dwarf.StructType); ok {
+
 			var lenVal int64
 			for _, f := range st.Field {
 				if f.Name == "len" {
@@ -627,6 +711,7 @@ func (v *Variable) LoadValueInternal(depth int, visited map[uint64]struct{}) {
 			}
 			v.Len = lenVal
 
+
 			for _, f := range st.Field {
 				if f.Name == "str" {
 					strPtrVar, _ := v.toField(f)
@@ -637,6 +722,7 @@ func (v *Variable) LoadValueInternal(depth int, visited map[uint64]struct{}) {
 					}
 					if strPtrVar.Value != nil {
 						ptrVal, _ := constant.Uint64Val(strPtrVar.Value)
+
 						if ptrVal != 0 && lenVal > 0 {
 							if lenVal > 1024 {
 								lenVal = 1024
@@ -657,8 +743,11 @@ func (v *Variable) loadSliceInfo(t *dwarf.StructType) {
 	for _, f := range t.Field {
 		switch f.Name {
 		case sliceArrayFieldName:
+
+
 			ptrVar, err := v.toField(f)
 			if err == nil {
+
 				base, err := readUintRaw(ptrVar.Addr, 8) // Valid for 64-bit
 				if err == nil {
 					v.Base = base
@@ -670,6 +759,7 @@ func (v *Variable) loadSliceInfo(t *dwarf.StructType) {
 			}
 		case sliceLenFieldName:
 			lstrAddr, _ := v.toField(f)
+
 			lval, err := readIntRaw(lstrAddr.Addr, 8)
 			if err == nil {
 				v.Len = lval
@@ -685,6 +775,19 @@ func (v *Variable) loadSliceInfo(t *dwarf.StructType) {
 	}
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
 func implausibleSliceHeader(base uint64, length, capacity int64, capRead bool, stride int64) string {
 	switch {
 	case length < 0:
@@ -692,6 +795,7 @@ func implausibleSliceHeader(base uint64, length, capacity int64, capRead bool, s
 	case capRead && capacity < 0:
 		return fmt.Sprintf("negative capacity %d", capacity)
 	case capRead && length > capacity:
+
 		return fmt.Sprintf("length %d exceeds capacity %d", length, capacity)
 	case base == 0 && length > 0:
 		return fmt.Sprintf("nil data pointer with length %d", length)
@@ -706,10 +810,17 @@ func (v *Variable) loadArrayValues(depth int, visited map[uint64]struct{}) {
 		return
 	}
 
+
+
+
+
 	if why := implausibleSliceHeader(v.Base, v.Len, v.Cap, v.capRead, v.stride); why != "" {
 		v.Unreadable = fmt.Errorf("uninitialized? %s", why)
 		return
 	}
+
+
+
 
 	count := v.Len
 	cap := int64(100)
@@ -755,6 +866,7 @@ func (v *Variable) toField(field *dwarf.StructField) (*Variable, error) {
 }
 
 
+
 //go:nocheckptr
 func readMemory(addr uintptr, size int) (buf []byte, err error) {
 	if size <= 0 {
@@ -764,8 +876,11 @@ func readMemory(addr uintptr, size int) (buf []byte, err error) {
 		return nil, fmt.Errorf("readMemory invalid address 0x0")
 	}
 
+
+
 	f, err := os.Open("/proc/self/mem")
 	if err != nil {
+
 		return readMemoryUnsafe(addr, size)
 	}
 	defer f.Close()
@@ -804,6 +919,7 @@ func readUintRaw(addr uint64, size int) (uint64, error) {
 		return 0, err
 	}
 
+
 	switch size {
 	case 1:
 		return uint64(b[0]), nil
@@ -822,6 +938,7 @@ func readIntRaw(addr uint64, size int) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+
 
 	switch size {
 	case 1:

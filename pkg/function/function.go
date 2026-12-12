@@ -8,6 +8,7 @@ import (
 	"github.com/0xbu11/codebull/pkg/variable"
 )
 
+
 type Function struct {
 	Name           string
 	Entry          uint64

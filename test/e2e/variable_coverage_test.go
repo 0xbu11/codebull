@@ -31,6 +31,7 @@ func TestVariableCoverage(t *testing.T) {
 
 	fixtureBin := filepath.Join(os.TempDir(), "ego-shadow-coverage-test")
 	
+
 	buildCmd := exec.Command("go", "build",
 		"-gcflags", "all=-N -l",
 		"-ldflags", "-w=0 -s=0 -compressdwarf=false",
@@ -43,10 +44,12 @@ func TestVariableCoverage(t *testing.T) {
 	}
 	defer os.Remove(fixtureBin)
 
+
 	listenAddr := freeLocalAddr(t)
 	cmd := exec.Command(fixtureBin)
 	cmd.Env = append(os.Environ(), "EGO_SHADOW_ADDR="+listenAddr, "EGO_SHADOW_DEBUG=1", "EGO_SHADOW_ALLOW_RECURSIVE=1")
 	
+
 	debugLog, _ := os.Create(filepath.Join(rootDir, "coverage_debug.log"))
 	defer debugLog.Close()
 	cmd.Stdout = debugLog
@@ -58,6 +61,7 @@ func TestVariableCoverage(t *testing.T) {
 	defer cmd.Process.Kill()
 
 	waitForHealth(t, "http://"+listenAddr+"/health", 5*time.Second)
+
 
 	srcFile := filepath.Join(rootDir, "test", "e2e", "fixtures", "coverage", "main.go")
 	targets := []struct {
@@ -77,6 +81,7 @@ func TestVariableCoverage(t *testing.T) {
 
 	for _, tcase := range targets {
 		t.Run(tcase.Label, func(t *testing.T) {
+
 			u := url.URL{Scheme: "ws", Host: listenAddr, Path: "/ws"}
 			ws, _, err := websocket.DefaultDialer.Dial(u.String(), nil)
 			if err != nil {
@@ -90,6 +95,7 @@ func TestVariableCoverage(t *testing.T) {
 			if err != nil {
 				t.Skipf("Skipping line %d: %v", line, err)
 			}
+
 
 			req := server.Request{
 				Action: server.ActionRegister,
@@ -115,6 +121,7 @@ func TestVariableCoverage(t *testing.T) {
 				t.Fatalf("Register tracepoint failed: %s", resp.Message)
 			}
 
+
 			deadline := time.After(5 * time.Second)
 			found := false
 			connected := true
@@ -123,11 +130,13 @@ func TestVariableCoverage(t *testing.T) {
 				_, msg, err := ws.ReadMessage()
 				if err != nil {
 					if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
+
 						select {
 						case <-deadline:
 							t.Errorf("Timeout waiting for trace at line %d", line)
 							return
 						default:
+
 						}
 						continue
 					}
@@ -156,6 +165,7 @@ func TestVariableCoverage(t *testing.T) {
 				}
 			}
 
+
 			if connected {
 				unreq := server.Request{
 					Action: server.ActionUnregister,
@@ -166,6 +176,7 @@ func TestVariableCoverage(t *testing.T) {
 			}
 		})
 	}
+
 
 	reportPath := filepath.Join(rootDir, "variable_coverage_report.md")
 	f, _ := os.Create(reportPath)
@@ -274,6 +285,7 @@ func sortKeys(m map[int][]any) []int {
 	for k := range m {
 		keys = append(keys, k)
 	}
+
 	for i := 0; i < len(keys); i++ {
 		for j := i + 1; j < len(keys); j++ {
 			if keys[i] > keys[j] {

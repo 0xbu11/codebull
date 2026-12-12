@@ -10,6 +10,14 @@ import (
 	"time"
 )
 
+
+
+
+
+
+
+
+
 const (
 	shardCount  = 64
 	shardSlots  = 1024
@@ -38,6 +46,9 @@ func slotIndex(key uint64) (shardIdx, base uint64) {
 func recordEntry(key uint64, now int64) {
 	shardIdx, base := slotIndex(key)
 	sh := &table[shardIdx]
+
+
+
 
 	for i := uint64(0); i < probeWindow; i++ {
 		s := &sh.slots[(base+i)&(shardSlots-1)]
@@ -69,6 +80,7 @@ func recordExit(meta *PointMeta, key uint64, gid, now int64) {
 		s.t0.Store(0)
 		s.key.Store(0)
 		if t0 == 0 {
+
 			cUnmatchedExits.Add(1)
 			return
 		}
@@ -76,8 +88,10 @@ func recordExit(meta *PointMeta, key uint64, gid, now int64) {
 		emitSample(meta, gid, now-t0)
 		return
 	}
+
 	cUnmatchedExits.Add(1)
 }
+
 
 func purgePair(pairID uint64) {
 	id := pairID & maxPairID
@@ -92,6 +106,7 @@ func purgePair(pairID uint64) {
 		}
 	}
 }
+
 
 func PendingCount(pairID uint64) int {
 	id := pairID & maxPairID
@@ -127,6 +142,7 @@ func entryTTL() int64 {
 	return int64(ttl)
 }
 
+
 func setTTLForTest(d time.Duration) { ttlNs.Store(int64(d)) }
 
 func startBackgroundOnce() {
@@ -135,6 +151,8 @@ func startBackgroundOnce() {
 		go sampleLoop()
 	})
 }
+
+
 
 func sweeperLoop() {
 	ticker := time.NewTicker(sweepEvery)

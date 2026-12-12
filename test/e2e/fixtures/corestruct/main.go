@@ -7,10 +7,12 @@ import (
 	_ "github.com/0xbu11/codebull"
 )
 
+
 //go:noinline
 func useMap(m map[int]string) {
 	m[1] = "hello_map"
 }
+
 
 //go:noinline
 func useChan(c chan int) {
@@ -19,6 +21,7 @@ func useChan(c chan int) {
 	default:
 	}
 }
+
 
 //go:noinline
 func useInterface(i interface{}) {
@@ -34,6 +37,7 @@ func main() {
 		useChan(c)
 
 		useInterface("test_interface_string")
+
 
 		go func() {
 			_ = 1 + 1

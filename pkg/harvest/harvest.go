@@ -24,25 +24,29 @@ import (
 	"github.com/0xbu11/codebull/pkg/variable"
 )
 
+
 var (
 	loadOnce    sync.Once
 	varLocator  *function.Locator
 	binaryError error
 
+
 	TestLog   []map[string]uint64
 	TestLogMu sync.Mutex
+
 
 	TestReportLog []ReportData
 )
 
-// testLogCap bounds how many entries TestLog/TestReportLog keep. Both are
-// diagnostics read only by tests, but HarvestPoint runs on every probe hit, so an
-// unbounded append leaks memory for the lifetime of the process (defect D1).
-// Reaching 2*testLogCap trims back to the newest testLogCap entries, which keeps
-// the append amortised O(1).
+
+
+
+
+
+
 const testLogCap = 1024
 
-// recordTestLogLocked appends one hit to TestLog/TestReportLog. Caller must hold TestLogMu.
+
 func recordTestLogLocked(trace map[string]uint64, rd ReportData) {
 	TestLog = append(TestLog, trace)
 	TestReportLog = append(TestReportLog, rd)
@@ -62,12 +66,16 @@ type ReportData struct {
 	StackTrace   []StackFrame
 }
 
+
+
 type StackFrame struct {
 	FunctionName string `json:"function_name"`
 	File         string `json:"file,omitempty"`
 	Line         int    `json:"line,omitempty"`
 	PC           uint64 `json:"pc"`
 }
+
+
 
 type VariableValue struct {
 	Name       string          `json:"name"`
@@ -77,7 +85,9 @@ type VariableValue struct {
 	Unreadable string          `json:"unreadable,omitempty"`
 }
 
+
 var OnReport func(ReportData)
+
 
 func SetOnReport(fn func(ReportData)) {
 	OnReport = fn
@@ -95,6 +105,21 @@ func initLocator() {
 		binaryError = err
 	}
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 type OnStackRegisters struct {
 	RAX       uint64
@@ -120,6 +145,7 @@ type OnStackRegisters struct {
 }
 
 func (r *OnStackRegisters) Get(reg uint64) (uint64, error) {
+
 	switch reg {
 	case 0:
 		return r.RAX, nil
@@ -134,8 +160,14 @@ func (r *OnStackRegisters) Get(reg uint64) (uint64, error) {
 	case 5:
 		return r.RDI, nil
 	case 6:
+
+
+
 		return r.OldRBP, nil
 	case 7:
+
+
+
 		return r.RSP_Dummy, nil
 	case 8:
 		return r.R8, nil
@@ -154,6 +186,7 @@ func (r *OnStackRegisters) Get(reg uint64) (uint64, error) {
 	case 15:
 		return r.R15, nil
 	case 16:
+
 		return r.RIP, nil
 	case 49:
 		return r.RFLAGS, nil
@@ -199,7 +232,9 @@ func buildVariableFilter(variableNames []string) map[string]struct{} {
 			continue
 		}
 		filter[name] = struct{}{}
+
 		filter["&"+name] = struct{}{}
+
 		if strings.HasPrefix(name, "&") {
 			filter[name[1:]] = struct{}{}
 		}
@@ -354,6 +389,7 @@ func HarvestPoint(regs *OnStackRegisters) {
 
 	trace := make(map[string]uint64)
 
+
 	var reportVars []VariableValue
 	variableNames, hasVariableFilter := instrument.GetPointVariableNamesAtPC(pc)
 	variableFilter := buildVariableFilter(variableNames)
@@ -402,7 +438,11 @@ func HarvestPoint(regs *OnStackRegisters) {
 		}
 	}
 
+
+
+
 	if hasVariableFilter {
+
 		for reqName := range variableFilter {
 			foundLocally := false
 			for _, local := range fnInfo.Variables {
@@ -413,6 +453,9 @@ func HarvestPoint(regs *OnStackRegisters) {
 			}
 
 			if !foundLocally && !strings.HasPrefix(reqName, "&") {
+
+
+
 				sampleRate := 10 // 10% chance
 				if os.Getenv("EGO_SHADOW_DEBUG") == "1" {
 					sampleRate = 100 // 100% chance for tests
@@ -420,8 +463,10 @@ func HarvestPoint(regs *OnStackRegisters) {
 				if rand.Intn(100) < sampleRate {
 					debugflag.Printf("  Attempting global variable fallback for: %s", reqName)
 					if gv, err := varLocator.GetGlobalVariable(reqName); err == nil {
+
 						valAddr, evalErr := gv.Evaluate(regs, frameBase, uint64(module.GetOriginalPC(uintptr(pc))))
 						if evalErr != nil {
+
 							if gv.Addr == 0 {
 								gv.Unreadable = fmt.Errorf("global evaluate failed: %v", evalErr)
 							}
@@ -455,10 +500,12 @@ func HarvestPoint(regs *OnStackRegisters) {
 	})
 	TestLogMu.Unlock()
 
+
 	if OnReport != nil {
 		data := ReportData{
 			FunctionName: funcName,
 			Line:         line,
+
 			Variables:  reportVars,
 			StackTrace: stackTrace,
 		}
@@ -466,12 +513,19 @@ func HarvestPoint(regs *OnStackRegisters) {
 	}
 }
 
+
+
+
+
+
 func byteSliceString(v *variable.Variable) (string, bool) {
 	if len(v.Children) == 0 {
 		return "", false
 	}
 	buf := make([]byte, 0, len(v.Children))
 	for _, child := range v.Children {
+
+
 		if child.Kind != reflect.Uint && child.Kind != reflect.Uint8 {
 			return "", false
 		}
@@ -532,6 +586,7 @@ func toVariableValueFiltered(v *variable.Variable, currentPath string, filter ma
 		}
 	}
 
+
 	if len(v.Children) > 0 {
 		childrenVals := make([]VariableValue, 0, len(v.Children))
 		for _, child := range v.Children {
@@ -551,6 +606,7 @@ func toVariableValueFiltered(v *variable.Variable, currentPath string, filter ma
 						keep = true
 						break
 					}
+
 					if req == "&"+childPath || strings.HasPrefix(req, "&"+childPath+".") || strings.HasPrefix(req, "&"+childPath+"[") {
 						keep = true
 						break
@@ -570,6 +626,7 @@ func toVariableValueFiltered(v *variable.Variable, currentPath string, filter ma
 			Children: childrenVals,
 			Type:     typeStr,
 		}
+
 		if v.Kind == reflect.Struct {
 			res.Value = "{...}"
 		} else if v.Kind == reflect.Interface {
@@ -590,6 +647,7 @@ func toVariableValueFiltered(v *variable.Variable, currentPath string, filter ma
 		return &res
 	}
 
+
 	if v.Unreadable != nil {
 		return &VariableValue{
 			Name:       v.Name,
@@ -598,6 +656,7 @@ func toVariableValueFiltered(v *variable.Variable, currentPath string, filter ma
 			Unreadable: v.Unreadable.Error(),
 		}
 	}
+
 
 	return &VariableValue{
 		Name:  v.Name,
@@ -631,6 +690,7 @@ func constantToInterface(val interface{}) interface{} {
 	case constant.Complex:
 		re, _ := constant.Float64Val(constant.Real(cv))
 		im, _ := constant.Float64Val(constant.Imag(cv))
+
 		sign := "+"
 		if im < 0 {
 			sign = "-"

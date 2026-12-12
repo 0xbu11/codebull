@@ -12,10 +12,14 @@ Ensure you have Go 1.22.x or Go 1.26.x installed.
 
 ### 1. Installation
 
-Ensure you have Go 1.22.x or Go 1.26.x installed, plus **LLVM 18 development
-files**: the prebuilt native library links against `libLLVM-18` through cgo
-(`-L/usr/lib/llvm-18/lib -lLLVM-18`), so both building and running your
-instrumented app need it. On Debian/Ubuntu: `sudo apt install llvm-18-dev g++`.
+Ensure you have Go 1.22.x or Go 1.26.x installed and a C/C++ toolchain for cgo
+(`sudo apt install g++` on Debian/Ubuntu). **You do not need to install LLVM**: the
+prebuilt native library (`pkg/codebull/libcodebull_impl.a`, ~66 MB) already contains
+the LLVM 18, zlib, zstd and ncurses/tinfo code it needs, so neither building nor
+running your instrumented app depends on `libLLVM`. The final binary needs
+**glibc >= 2.38** (Ubuntu 24.04 ships 2.39, which meets the floor; Debian 12 / `golang:1.22`
+images ship 2.36 and fail to link) and the system `libstdc++.so.6`
+(GLIBCXX_3.4.29 or newer, i.e. GCC 11+).
 
 ```bash
 # Clone the repository (if not already done)
@@ -100,7 +104,9 @@ go build \
 |---|---|
 | Go | 1.22.x and 1.26.x only |
 | OS / CPU | **Linux amd64 only**. arm64 is in development and is not supported yet. |
-| Native dependency | LLVM 18 (`/usr/lib/llvm-18`), g++/libstdc++, zlib. Other LLVM versions are untested. |
+| Native dependency | g++ (cgo) and the system libstdc++. LLVM is bundled statically in the prebuilt library; no LLVM install is needed. |
+| glibc | >= 2.38 (highest symbol version used: `GLIBC_2.38`). Ubuntu 24.04 (ships 2.39, which meets the floor); Debian 12 and `golang:1.22` images (2.36) cannot link. |
+| Download size | `libcodebull_impl.a` is ~66 MB (each module version adds about that much to `go get` / clone size). |
 | Build flags | The instrumented app must be built with DWARF location lists and without optimisation (see step 3). |
 | Instrumentation budget | At most 20 function copies per process (`copy_budget` in `/health`). Removing a tracepoint does not return a slot. |
 | Race detector | Apps built with `-race` are not supported: the patcher rewrites function prologues and `checkptr` aborts. |

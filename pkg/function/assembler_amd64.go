@@ -8,6 +8,7 @@ import (
 	"golang.org/x/arch/x86/x86asm"
 )
 
+
 type Assembler struct {
 	buf []byte
 }
@@ -22,7 +23,13 @@ func (a *Assembler) Bytes() []byte {
 	return a.buf
 }
 
+
 func (a *Assembler) MovReqImm(reg x86asm.Reg, imm uint64) {
+
+
+
+
+
 
 
 	rex := byte(0x48) // REX.W
@@ -39,11 +46,17 @@ func (a *Assembler) MovReqImm(reg x86asm.Reg, imm uint64) {
 	a.buf = append(a.buf, immBytes[:]...)
 }
 
+
 func (a *Assembler) JmpReg(reg x86asm.Reg) {
+
+
+
+
 
 	rex := byte(0x00)
 	if reg >= x86asm.R8 && reg <= x86asm.R15 {
 		rex |= 0x41 // REX.B, and maybe padding? Usually just REX.B is enough for extended reg.
+
 	}
 
 	if rex != 0 {
@@ -59,7 +72,11 @@ func (a *Assembler) JmpReg(reg x86asm.Reg) {
 	a.buf = append(a.buf, modRM)
 }
 
+
+
 func (a *Assembler) MovRegMem(dst x86asm.Reg, base x86asm.Reg, disp int32) {
+
+
 
 	rex := byte(0x48) // REX.W
 	if dst >= x86asm.R8 && dst <= x86asm.R15 {
@@ -72,13 +89,21 @@ func (a *Assembler) MovRegMem(dst x86asm.Reg, base x86asm.Reg, disp int32) {
 	a.buf = append(a.buf, rex, 0x8B)
 
 
+
+
+
+
 	mod := byte(2)
 	regOp := byte(dst & 7)
 	rm := byte(base & 7)
 
+
 	if (base & 7) == 4 { // RSP or R12
+
 		modRM := (mod << 6) | (regOp << 3) | 4 // RM=4 indicates SIB
 		a.buf = append(a.buf, modRM)
+
+
 
 		sib := byte(0x20) | byte(base&7) // 00 100 100 -> Scale 0, Index 4 (SP/none), Base 4 (R12/SP)
 		a.buf = append(a.buf, sib)
@@ -92,7 +117,9 @@ func (a *Assembler) MovRegMem(dst x86asm.Reg, base x86asm.Reg, disp int32) {
 	a.buf = append(a.buf, dispBytes[:]...)
 }
 
+
 func (a *Assembler) CallReg(reg x86asm.Reg) {
+
 	rex := byte(0x00)
 	if reg >= x86asm.R8 && reg <= x86asm.R15 {
 		rex |= 0x41 // REX.B
@@ -111,7 +138,12 @@ func (a *Assembler) CallReg(reg x86asm.Reg) {
 	a.buf = append(a.buf, modRM)
 }
 
+
 func (a *Assembler) CmpRegReg(r1 x86asm.Reg, r2 x86asm.Reg) {
+
+
+
+
 
 	rex := byte(0x48)
 	if r1 >= x86asm.R8 && r1 <= x86asm.R15 {
@@ -122,6 +154,18 @@ func (a *Assembler) CmpRegReg(r1 x86asm.Reg, r2 x86asm.Reg) {
 	}
 
 	a.buf = append(a.buf, rex, 0x39) // 39 /r : CMP r/m64, r64. MR encoding.
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -143,7 +187,9 @@ func (a *Assembler) CmpRegReg(r1 x86asm.Reg, r2 x86asm.Reg) {
 	a.buf = append(a.buf, modRM)
 }
 
+
 func (a *Assembler) Lea(dst x86asm.Reg, base x86asm.Reg, disp int32) {
+
 	rex := byte(0x48)
 	if dst >= x86asm.R8 && dst <= x86asm.R15 {
 		rex |= 0x04 // REX.R
@@ -173,14 +219,20 @@ func (a *Assembler) Lea(dst x86asm.Reg, base x86asm.Reg, disp int32) {
 	a.buf = append(a.buf, dispBytes[:]...)
 }
 
+
+
+
 func (a *Assembler) JhiRel32(rel int32) {
+
 	a.buf = append(a.buf, 0x0F, 0x87)
 	var relBytes [4]byte
 	binary.LittleEndian.PutUint32(relBytes[:], uint32(rel))
 	a.buf = append(a.buf, relBytes[:]...)
 }
 
+
 func (a *Assembler) JmpRel32(rel int32) {
+
 	a.buf = append(a.buf, 0xE9)
 	var relBytes [4]byte
 	binary.LittleEndian.PutUint32(relBytes[:], uint32(rel))

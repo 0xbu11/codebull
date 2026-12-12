@@ -5,6 +5,7 @@ package module
 import "unsafe"
 
 
+
 type moduledata struct {
 	pcHeader     *pcHeader
 	funcnametab  []byte
@@ -116,6 +117,10 @@ type _func struct {
 	_         [1]byte // pad
 	nfuncdata uint8   // must be last, must end on a uint32-boundary
 
+
+
+
+
 }
 
 type funcInfo struct {
@@ -147,7 +152,9 @@ const (
 )
 
 const (
+
 	_PCDATA_UnsafePointSafe   = -1 // Safe for async preemption
 	_PCDATA_UnsafePointUnsafe = -2 // Unsafe for async preemption
+
 
 )

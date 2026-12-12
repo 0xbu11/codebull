@@ -15,10 +15,17 @@ import (
 	"github.com/0xbu11/codebull/pkg/duration"
 )
 
+
+
 //go:linkname nanotime runtime.nanotime
 func nanotime() int64
 
+
+
 var goidOffset atomic.Int64
+
+
+
 
 const (
 	goidScanMin = 8
@@ -35,6 +42,9 @@ func init() {
 	}
 }
 
+
+
+
 //go:nosplit
 func CurGoid() int64 {
 	off := goidOffset.Load()
@@ -47,6 +57,8 @@ func CurGoid() int64 {
 	}
 	return *(*int64)(unsafe.Pointer(gp + uintptr(off)))
 }
+
+
 
 func goidFromStack() int64 {
 	buf := make([]byte, 64)
@@ -62,6 +74,9 @@ func goidFromStack() int64 {
 	}
 	return id
 }
+
+
+
 
 func candidateMask() uint64 {
 	gid := goidFromStack()
@@ -82,6 +97,10 @@ func candidateMask() uint64 {
 	}
 	return mask
 }
+
+
+
+
 
 func discoverGoidOffset() int64 {
 	const probes = 3

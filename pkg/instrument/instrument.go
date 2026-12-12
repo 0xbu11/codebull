@@ -41,6 +41,7 @@ func isBlacklisted(name string) bool {
 	return ok
 }
 
+
 type InstrumentType int
 
 const (
@@ -101,6 +102,7 @@ func allowRecursiveInstrumentation() bool {
 	return v == "1" || v == "true" || v == "TRUE"
 }
 
+
 type PointStatus int
 
 const (
@@ -122,6 +124,7 @@ func (s PointStatus) String() string {
 	}
 }
 
+
 type Point struct {
 	File              string
 	Function          *function.Function
@@ -132,15 +135,23 @@ type Point struct {
 	Types             []InstrumentType
 	Status            PointStatus
 	RateLimit         *ratelimit.Config
+
+
 	PairID uint64
 }
 
+
 type Manager struct {
 	mu sync.RWMutex
+
 	points map[string][]Point
+
 	functions map[string]*function.Function
+
 	locator *function.Locator
+
 	originalBytes map[string][]byte
+
 	CollectorAddr uint64
 }
 
@@ -153,6 +164,7 @@ var (
 	pointRateLimitBy     = make(map[uint64]*ratelimit.Config)
 )
 
+
 func NewManager() (*Manager, error) {
 	m := &Manager{
 		points:        make(map[string][]Point),
@@ -160,8 +172,10 @@ func NewManager() (*Manager, error) {
 		originalBytes: make(map[string][]byte),
 	}
 
+
 	dwarfData, err := variable.LoadSelfDWARF()
 	if err != nil {
+
 		return m, fmt.Errorf("failed to load DWARF: %w", err)
 	}
 
@@ -194,6 +208,12 @@ func key(function string) string {
 	return function
 }
 
+
+
+
+
+
+
 func (m *Manager) canonicalLocked(functionName string) string {
 	if _, ok := m.points[functionName]; ok {
 		return functionName
@@ -209,6 +229,8 @@ func (m *Manager) canonicalLocked(functionName string) string {
 	return functionName
 }
 
+
+
 type ActiveTrace struct {
 	Pattern           string
 	Line              int
@@ -217,6 +239,8 @@ type ActiveTrace struct {
 	VariableNames     []string
 	CollectStacktrace bool
 }
+
+
 
 func (m *Manager) ListActive() []ActiveTrace {
 	m.mu.RLock()
@@ -264,6 +288,8 @@ func (m *Manager) ListActive() []ActiveTrace {
 	})
 	return out
 }
+
+
 
 func (m *Manager) RemoveAll() (int, error) {
 	m.mu.Lock()
@@ -491,6 +517,8 @@ func (m *Manager) refreshPCStatusByAddressLocked(addr uint64) {
 	setPCStatus(addr, best, bestLine, bestVariableNames, bestCollectStacktrace, bestRateLimit)
 }
 
+
+
 func (m *Manager) RegisterFunction(fn *function.Function) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -502,9 +530,11 @@ func (m *Manager) RegisterFunction(fn *function.Function) error {
 		return fmt.Errorf("function name is required")
 	}
 
+
 	m.functions[fn.Name] = fn
 	return nil
 }
+
 
 func (m *Manager) GetFunction(functionName string) (*function.Function, error) {
 	m.mu.RLock()
@@ -516,6 +546,7 @@ func (m *Manager) GetFunction(functionName string) (*function.Function, error) {
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
 	if fn, ok = m.functions[functionName]; ok {
 		return fn, nil
 	}
@@ -533,11 +564,15 @@ func (m *Manager) GetFunction(functionName string) (*function.Function, error) {
 	return fn, nil
 }
 
+
 func (m *Manager) SetCollectorAddr(addr uint64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.CollectorAddr = addr
 }
+
+
+
 
 
 func (m *Manager) CreatePoint(fileName, functionName string, line int, variableNames []string, collectStacktrace bool, types []InstrumentType, ratelimitCfg *ratelimit.Config) error {
@@ -554,7 +589,9 @@ func (m *Manager) CreatePoint(fileName, functionName string, line int, variableN
 	var fn *function.Function
 	var ok bool
 
+
 	if fn, ok = m.functions[functionName]; !ok {
+
 		if m.locator == nil {
 			return fmt.Errorf("locator not initialized, cannot look up function %s", functionName)
 		}
@@ -563,12 +600,16 @@ func (m *Manager) CreatePoint(fileName, functionName string, line int, variableN
 		if err != nil {
 			return fmt.Errorf("function %s not found in DWARF: %w", functionName, err)
 		}
+
 		m.functions[functionName] = fn
 	}
 
 	if hasSelfRecursiveCall(fn) && !allowRecursiveInstrumentation() {
 		return fmt.Errorf("function %s is recursive and blocked by default; set EGO_SHADOW_ALLOW_RECURSIVE=1 to override", functionName)
 	}
+
+
+
 
 	if m.locator == nil {
 		return fmt.Errorf("locator required for line resolution")
@@ -637,6 +678,8 @@ func (m *Manager) resolveSafeLineAddress(fn *function.Function, functionName str
 	return m.locator.GetLineAddress(functionName, line)
 }
 
+
+
 func (m *Manager) CreatePointAtAddress(functionName string, addr uint64, variableNames []string, collectStacktrace bool, types []InstrumentType, ratelimitCfg *ratelimit.Config) error {
 	if isBlacklisted(functionName) {
 		return fmt.Errorf("function %s is blacklisted for instrumentation (unsafe runtime function)", functionName)
@@ -651,7 +694,9 @@ func (m *Manager) CreatePointAtAddress(functionName string, addr uint64, variabl
 	var fn *function.Function
 	var ok bool
 
+
 	if fn, ok = m.functions[functionName]; !ok {
+
 		if m.locator != nil {
 			var err error
 			fn, err = m.locator.GetFunction(functionName)
@@ -661,13 +706,18 @@ func (m *Manager) CreatePointAtAddress(functionName string, addr uint64, variabl
 		}
 	}
 
+
+
+
 	if fn == nil {
+
 		return fmt.Errorf("function %s not found (must be registered or in DWARF)", functionName)
 	}
 
 	if hasSelfRecursiveCall(fn) && !allowRecursiveInstrumentation() {
 		return fmt.Errorf("function %s is recursive and blocked by default; set EGO_SHADOW_ALLOW_RECURSIVE=1 to override", functionName)
 	}
+
 
 	if addr < fn.Entry || addr >= fn.End {
 		return fmt.Errorf("address 0x%x is outside function %s [0x%x, 0x%x)", addr, functionName, fn.Entry, fn.End)
@@ -680,6 +730,8 @@ func (m *Manager) CreatePointAtAddress(functionName string, addr uint64, variabl
 	variableNames = normalizeVariableNames(variableNames)
 
 	p := Point{
+
+
 		File:              "unknown",
 		Function:          fn,
 		Line:              0, // Unknown
@@ -724,7 +776,9 @@ func (m *Manager) CreatePointAtAddress(functionName string, addr uint64, variabl
 	return nil
 }
 
+
 func (m *Manager) updateShadowFunction(fn *function.Function, points []Point) error {
+
 	var collectAddrs []uint64
 	for _, p := range points {
 		collectAddrs = append(collectAddrs, p.Address)
@@ -743,10 +797,12 @@ func (m *Manager) updateShadowFunction(fn *function.Function, points []Point) er
 		m.originalBytes[k] = origBytes
 	}
 
+
 	newBytes, newAddr, prologueShift, err := codebull.CreateShadowFunctionFromBytes(fn.Entry, fn.End, origBytes, collectAddrs, m.CollectorAddr)
 	if err != nil {
 		return fmt.Errorf("failed to copy function: %w", err)
 	}
+
 
 	if err := module.PatchModule(fn.Entry, newAddr, newAddr+uint64(len(newBytes)), prologueShift); err != nil {
 		return fmt.Errorf("failed to patch module: %w", err)
@@ -766,6 +822,8 @@ func (m *Manager) updateShadowFunction(fn *function.Function, points []Point) er
 	return nil
 }
 
+
+
 func (m *Manager) RemovePoint(fileName string, line int) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -774,6 +832,7 @@ func (m *Manager) RemovePoint(fileName string, line int) error {
 	affected := make(map[uint64]struct{})
 	for i := range m.points {
 		for j := range m.points[i] {
+
 			if m.points[i][j].PairID != 0 {
 				continue
 			}
@@ -795,6 +854,7 @@ func (m *Manager) RemovePoint(fileName string, line int) error {
 
 	return nil
 }
+
 
 func (m *Manager) RemovePointByAddress(functionName string, addr uint64) error {
 	m.mu.Lock()
@@ -824,6 +884,7 @@ func (m *Manager) RemovePointByAddress(functionName string, addr uint64) error {
 
 	return nil
 }
+
 
 func (m *Manager) RemovePointByFunction(functionName string, line int) error {
 	m.mu.Lock()
@@ -858,10 +919,18 @@ func (m *Manager) RemovePointByFunction(functionName string, line int) error {
 	return nil
 }
 
+
 func (m *Manager) GetPoints(function string) []Point {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	k := key(m.canonicalLocked(function))
+
+
+
+
+
+
+
 	points := collectActivePoints(m.points[k])
 	result := make([]Point, len(points))
 	copy(result, points)

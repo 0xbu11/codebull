@@ -1,5 +1,10 @@
 //go:build !go1.27
 
+
+
+
+
+
 package duration
 
 import (
@@ -8,6 +13,7 @@ import (
 	"sync/atomic"
 )
 
+
 type Role uint8
 
 const (
@@ -15,7 +21,9 @@ const (
 	RoleExit
 )
 
+
 const maxPairID = 1<<16 - 1
+
 
 type PointMeta struct {
 	Role         Role
@@ -33,10 +41,14 @@ var (
 	lookupV    atomic.Value // map[uint64]PointMeta, immutable snapshots
 	activeN    atomic.Int32
 
+
+
+
 	goidFn     func() int64
 	nanoFn     func() int64
 	hooksReady atomic.Bool
 )
+
 
 var (
 	cCompleted      atomic.Int64
@@ -47,6 +59,7 @@ var (
 	cReentered      atomic.Int64
 	cNoGoid         atomic.Int64
 )
+
 
 type Stats struct {
 	ActivePairs    int   `json:"active_pairs"`
@@ -59,6 +72,8 @@ type Stats struct {
 	NoGoidHits     int64 `json:"no_goid_hits"`
 }
 
+
+
 func SetRuntimeHooks(goid, nano func() int64) {
 	regMu.Lock()
 	defer regMu.Unlock()
@@ -67,12 +82,14 @@ func SetRuntimeHooks(goid, nano func() int64) {
 	hooksReady.Store(goid != nil && nano != nil)
 }
 
+
 func RuntimeHooksReady() bool { return hooksReady.Load() }
 
 func lookupMap() map[uint64]PointMeta {
 	m, _ := lookupV.Load().(map[uint64]PointMeta)
 	return m
 }
+
 
 func Register(functionName string, entryPC, exitPC uint64, entryLine, endLine int) (uint64, error) {
 	if !hooksReady.Load() {
@@ -123,6 +140,8 @@ func Register(functionName string, entryPC, exitPC uint64, entryLine, endLine in
 	return id, nil
 }
 
+
+
 func Unregister(pairID uint64) error {
 	regMu.Lock()
 	cur := lookupMap()
@@ -148,12 +167,17 @@ func Unregister(pairID uint64) error {
 	return nil
 }
 
+
 func LookupPC(pc uint64) (PointMeta, bool) {
 	meta, ok := lookupMap()[pc]
 	return meta, ok
 }
 
+
 func ActivePairs() int { return int(activeN.Load()) }
+
+
+
 
 func HandleHit(pc uint64) bool {
 	if activeN.Load() == 0 {
@@ -181,6 +205,7 @@ func HandleHit(pc uint64) bool {
 func pairKey(gid int64, pairID uint64) uint64 {
 	return uint64(gid)<<16 | (pairID & maxPairID)
 }
+
 
 func GetStats() Stats {
 	return Stats{

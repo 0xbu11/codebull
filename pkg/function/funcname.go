@@ -3,6 +3,34 @@ package function
 import "strings"
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 func matchFuncName(dwarfName, funcName string, normalized bool) bool {
 	if dwarfName == funcName {
 		return true
@@ -19,11 +47,19 @@ func matchFuncName(dwarfName, funcName string, normalized bool) bool {
 	return normalizeFuncName(dwarfName) == normalizeFuncName(funcName)
 }
 
+
+
+
+
+
+
 func normalizeFuncName(name string) string {
 	trimmed := strings.TrimSpace(name)
 	if trimmed == "" {
 		return trimmed
 	}
+
+
 
 	slash := strings.LastIndex(trimmed, "/")
 	head := trimmed
@@ -39,6 +75,9 @@ func normalizeFuncName(name string) string {
 	pkg := head[:dot]
 	rest := head[dot+1:]
 
+
+
+
 	if isMajorVersion(pkg) && slash >= 0 {
 		importPath := trimmed[:slash]
 		if prev := strings.LastIndex(importPath, "/"); prev >= 0 {
@@ -51,6 +90,8 @@ func normalizeFuncName(name string) string {
 	return pkg + "." + stripTypeArgs(rest)
 }
 
+
+
 func isMajorVersion(element string) bool {
 	if len(element) < 2 || element[0] != 'v' {
 		return false
@@ -62,6 +103,8 @@ func isMajorVersion(element string) bool {
 	}
 	return true
 }
+
+
 
 func stripTypeArgs(name string) string {
 	var out strings.Builder

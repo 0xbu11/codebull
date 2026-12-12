@@ -28,6 +28,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: se
 - Fixed-window rate limiter no longer loses concurrent increments when a window rolls over.
 
 ### Changed
+- `register_global_monitor` now returns an error response when `point.variable_names` is empty or `point.line` (interval in ms) is <= 0, instead of silently accepting it (previously documented as Required).
 - Repository hygiene: ~190 MB of committed binaries and dumps are no longer tracked in the development repository.
 
 ### Known limitations

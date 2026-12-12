@@ -28,6 +28,7 @@ func TestPointerCapture(t *testing.T) {
 
 	fixtureBin := filepath.Join(os.TempDir(), "ego-shadow-pointer-test")
 	
+
 	buildCmd := exec.Command("go", "build",
 		"-gcflags", "all=-N -l",
 		"-ldflags", "-w=0 -s=0 -compressdwarf=false",
@@ -40,6 +41,7 @@ func TestPointerCapture(t *testing.T) {
 	}
 	defer os.Remove(fixtureBin)
 
+
 	listenAddr := freeLocalAddr(t)
 	cmd := exec.Command(fixtureBin)
 	cmd.Env = append(os.Environ(), "EGO_SHADOW_ADDR="+listenAddr, "EGO_SHADOW_DEBUG=1")
@@ -47,6 +49,7 @@ func TestPointerCapture(t *testing.T) {
 	debugLogPath := filepath.Join(rootDir, "pointer_capture_debug.log")
 	debugLog, _ := os.Create(debugLogPath)
 	defer debugLog.Close()
+
 	cmd.Stdout = debugLog
 	cmd.Stderr = debugLog
 
@@ -57,12 +60,14 @@ func TestPointerCapture(t *testing.T) {
 
 	waitForHealth(t, "http://"+listenAddr+"/health", 5*time.Second)
 
+
 	u := url.URL{Scheme: "ws", Host: listenAddr, Path: "/ws"}
 	ws, _, err := websocket.DefaultDialer.Dial(u.String(), nil)
 	if err != nil {
 		t.Fatalf("Dial failed: %v", err)
 	}
 	defer ws.Close()
+
 
 	srcFile := filepath.Join(rootDir, "test", "e2e", "fixtures", "pointer", "main.go")
 	line := findLineContaining(t, srcFile, "fmt.Printf(\"PointerTarget:")
@@ -93,6 +98,7 @@ func TestPointerCapture(t *testing.T) {
 		t.Fatalf("Register tracepoint failed: %s", resp.Message)
 	}
 
+
 	ws.SetReadDeadline(time.Now().Add(10 * time.Second))
 	for {
 		_, msg, err := ws.ReadMessage()
@@ -112,6 +118,7 @@ func TestPointerCapture(t *testing.T) {
 			val := mustReadIntVar(t, vars, "val")
 			t.Logf("Verifying trace for val=%d", val)
 
+
 			sVar := mustFindVarMap(t, vars, "s")
 			if sVar["unreadable"] != nil {
 				t.Errorf("s is unreadable: %v", sVar["unreadable"])
@@ -120,12 +127,14 @@ func TestPointerCapture(t *testing.T) {
 			if !ok || len(children) == 0 {
 				t.Errorf("s has no children (dereference failed?)")
 			} else {
+
 				deref := children[0].(map[string]any)
 				count := mustReadChildIntVar(t, deref, "Count")
 				if count != val {
 					t.Errorf("s.Count: expected %d, got %d", val, count)
 				}
 			}
+
 
 			ptrVar := mustFindVarMap(t, vars, "ptr")
 			ptrChildren, ok := ptrVar["children"].([]any)

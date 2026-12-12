@@ -24,8 +24,11 @@ type demoOuter struct {
 	Any   any
 }
 
+
+
 //go:noinline
 func target(x int) int {
+
 	b := (x%2 == 0)
 	i8 := int8(x)
 	i16 := int16(x * 2)
@@ -36,6 +39,7 @@ func target(x int) int {
 	f32 := float32(x) + 0.25
 	f64 := float64(x) + 0.5
 	c128 := complex(float64(x), float64(x+1))
+
 
 	s := "hello"
 	arr := [4]int{x, x + 1, x + 2, x + 3}

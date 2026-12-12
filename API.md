@@ -340,8 +340,8 @@ Starts a periodic task that reads one or more global variables and pushes them t
   ```
 
 - **Field Notes**:
-  - `point.variable_names`: Required. List of global variable names to capture.
-  - `point.line`: Required. Reused here as the capture interval in milliseconds.
+  - `point.variable_names`: Required. List of global variable names to capture. An empty list is rejected with `status: "error"`.
+  - `point.line`: Required. Reused here as the capture interval in milliseconds. Must be > 0; zero or negative values are rejected with `status: "error"`.
   - The server currently reuses the existing `point` object, so `line` does not represent source code line number for this action.
 
 - **Response**:

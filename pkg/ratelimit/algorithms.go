@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+
 type TokenBucketLimiter struct {
 	rate       float64
 	burst      float64
@@ -43,7 +44,11 @@ func (l *TokenBucketLimiter) Allow() bool {
 	return false
 }
 
+
+
+
 type FixedWindowLimiter struct {
+	mu       sync.Mutex
 	limit    int64
 	window   time.Duration
 	counter  int64
@@ -60,19 +65,18 @@ func NewFixedWindowLimiter(limit int, window time.Duration) *FixedWindowLimiter 
 
 func (l *FixedWindowLimiter) Allow() bool {
 	now := time.Now().UnixNano()
-	deadline := atomic.LoadInt64(&l.deadline)
 
-	if now > deadline {
-		newDeadline := now + l.window.Nanoseconds()
-		if atomic.CompareAndSwapInt64(&l.deadline, deadline, newDeadline) {
-			atomic.StoreInt64(&l.counter, 1)
-			return true
-		}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	if now > l.deadline {
+		l.deadline = now + l.window.Nanoseconds()
+		l.counter = 0
 	}
-
-	count := atomic.AddInt64(&l.counter, 1)
-	return count <= l.limit
+	l.counter++
+	return l.counter <= l.limit
 }
+
 
 type ProbabilisticLimiter struct {
 	probability float64
@@ -92,6 +96,7 @@ func (l *ProbabilisticLimiter) Allow() bool {
 	defer l.mu.Unlock()
 	return l.rng.Float64() < l.probability
 }
+
 
 type CounterLimiter struct {
 	n       uint64
