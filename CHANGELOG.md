@@ -15,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: se
 - Repository: `NOTICE`, `CHANGELOG.md`.
 
 ### Fixed
+- GC crash `fatal error: found pointer to free object` with duration (and other trampoline) tracepoints placed on the first instruction after a call: the patcher gave the trampoline the previous pcdata range's StackMapIndex / spdelta, so GC ran with a pointer map that omitted live slots while a goroutine sat in `trap.Handler`.
 - Interface values holding numbers and bools are rendered from the interface data word.
 - Implausible slice headers are refused instead of read.
 - Go 1.26 register (R11) / pcdata / GC tail metadata handling in the patcher.

@@ -615,6 +615,36 @@ func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapE
 			for entIdx < len(entries) && entries[entIdx].Offset <= tEnd {
 				entIdx++
 			}
+			// entries are (end offset, value) pairs: entries[j] covers
+			// [entries[j-1].Offset, entries[j].Offset). Trampolines are emitted
+			// directly in front of the instruction they trap, and the pc mapping
+			// moves that instruction past them, so when the trapped pc is the
+			// first pc of a pcdata range (for example the first instruction after
+			// a call) the range boundary lands at the END of the trampoline chain,
+			// not at its start. The trampoline code must carry the value of the
+			// trapped pc (the range that starts at the trapped instruction), while the code before
+			// the chain keeps the value of the range containing tStart-1.
+			//
+			// Using the previous range's value for the trampoline body gave the
+			// trampoline's call return PC the wrong StackMapIndex: a GC pointer map
+			// that omits slots live at the trapped pc, so a GC cycle running while
+			// the goroutine is inside trap.Handler freed still-referenced objects
+			// ("found pointer to free object").
+			chainEnd := tEnd
+			for k := tIdx + 1; k < len(trampolines) && uintptr(trampolines[k].StartOffset) == chainEnd; k++ {
+				chainEnd = uintptr(trampolines[k].EndOffset)
+			}
+
+			// The trapped instruction itself is the first mapped original
+			// instruction at or after the end of the chain; pcdata ranges that
+			// begin at it start at its shadow offset.
+			trappedAt := chainEnd
+			for _, m := range mapping {
+				if uintptr(m.New) >= chainEnd && (trappedAt == chainEnd || uintptr(m.New) < trappedAt) {
+					trappedAt = uintptr(m.New)
+				}
+			}
+
 			var valBefore int32 = -1
 			for j := 0; j < len(entries); j++ {
 				if entries[j].Offset >= tStart {
@@ -622,38 +652,48 @@ func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapE
 					break
 				}
 			}
+			valAt := valBefore
+			for j := 0; j < len(entries); j++ {
+				if entries[j].Offset > trappedAt {
+					valAt = entries[j].Value
+					break
+				}
+			}
 
-			var valAfter int32 = valBefore
+			var valAfter int32 = valAt
 			for j := 0; j < len(entries); j++ {
 				if entries[j].Offset > tEnd {
 					valAfter = entries[j].Value
 					break
 				}
 			}
+			if tEnd < chainEnd {
+				valAfter = valAt
+			}
 
 			if strategy == InjectStackDelta {
 
 				appendStaged(tStart, valBefore, sourceTrampStart)
-				appendStaged(tEnd, valBefore+int32(t.StackDelta), sourceTrampBody)
+				appendStaged(tEnd, valAt+int32(t.StackDelta), sourceTrampBody)
 			} else {
 				appendStaged(tStart, valBefore, sourceTrampStart)
 				if table == int(_PCDATA_UnsafePoint) {
 
 					if tEnd > tStart+1 {
-						appendStaged(tStart+1, valBefore, sourceTrampStart)
+						appendStaged(tStart+1, valAt, sourceTrampStart)
 						appendStaged(tEnd, -2, sourceTrampBody)
 					} else {
 
-						appendStaged(tEnd, valBefore, sourceTrampBody)
+						appendStaged(tEnd, valAt, sourceTrampBody)
 					}
 				} else if table == int(_PCDATA_StackMapIndex) {
 
-					appendStaged(tEnd, valBefore, sourceTrampBody)
+					appendStaged(tEnd, valAt, sourceTrampBody)
 				} else {
 
-					appendStaged(tEnd, valBefore, sourceTrampBody)
+					appendStaged(tEnd, valAt, sourceTrampBody)
 				}
-				if valAfter != valBefore {
+				if valAfter != valAt {
 
 					appendStaged(tEnd+1, valAfter, sourceTrampEnd)
 				}
