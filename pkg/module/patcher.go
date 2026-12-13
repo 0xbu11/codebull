@@ -544,7 +544,8 @@ func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapE
 		}
 	}
 
-	sort.Slice(trampolines, func(i, j int) bool {
+	trampolines = append([]TrampolineInfo(nil), trampolines...)
+	sort.SliceStable(trampolines, func(i, j int) bool {
 		return trampolines[i].StartOffset < trampolines[j].StartOffset
 	})
 
@@ -615,61 +616,13 @@ func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapE
 			for entIdx < len(entries) && entries[entIdx].Offset <= tEnd {
 				entIdx++
 			}
-			// entries are (end offset, value) pairs: entries[j] covers
-			// [entries[j-1].Offset, entries[j].Offset). Trampolines are emitted
-			// directly in front of the instruction they trap, and the pc mapping
-			// moves that instruction past them, so when the trapped pc is the
-			// first pc of a pcdata range (for example the first instruction after
-			// a call) the range boundary lands at the END of the trampoline chain,
-			// not at its start. The trampoline code must carry the value of the
-			// trapped pc (the range that starts at the trapped instruction), while the code before
-			// the chain keeps the value of the range containing tStart-1.
-			//
-			// Using the previous range's value for the trampoline body gave the
-			// trampoline's call return PC the wrong StackMapIndex: a GC pointer map
-			// that omits slots live at the trapped pc, so a GC cycle running while
-			// the goroutine is inside trap.Handler freed still-referenced objects
-			// ("found pointer to free object").
+			// Trampolines sit directly in front of the instruction they trap; see
+			// trampolinePCValues for which pcdata value each part must carry.
 			chainEnd := tEnd
 			for k := tIdx + 1; k < len(trampolines) && uintptr(trampolines[k].StartOffset) == chainEnd; k++ {
 				chainEnd = uintptr(trampolines[k].EndOffset)
 			}
-
-			// The trapped instruction itself is the first mapped original
-			// instruction at or after the end of the chain; pcdata ranges that
-			// begin at it start at its shadow offset.
-			trappedAt := chainEnd
-			for _, m := range mapping {
-				if uintptr(m.New) >= chainEnd && (trappedAt == chainEnd || uintptr(m.New) < trappedAt) {
-					trappedAt = uintptr(m.New)
-				}
-			}
-
-			var valBefore int32 = -1
-			for j := 0; j < len(entries); j++ {
-				if entries[j].Offset >= tStart {
-					valBefore = entries[j].Value
-					break
-				}
-			}
-			valAt := valBefore
-			for j := 0; j < len(entries); j++ {
-				if entries[j].Offset > trappedAt {
-					valAt = entries[j].Value
-					break
-				}
-			}
-
-			var valAfter int32 = valAt
-			for j := 0; j < len(entries); j++ {
-				if entries[j].Offset > tEnd {
-					valAfter = entries[j].Value
-					break
-				}
-			}
-			if tEnd < chainEnd {
-				valAfter = valAt
-			}
+			valBefore, valAt, valAfter := trampolinePCValues(entries, mapping, tStart, tEnd, chainEnd)
 
 			if strategy == InjectStackDelta {
 
@@ -686,11 +639,9 @@ func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapE
 
 						appendStaged(tEnd, valAt, sourceTrampBody)
 					}
-				} else if table == int(_PCDATA_StackMapIndex) {
-
-					appendStaged(tEnd, valAt, sourceTrampBody)
 				} else {
-
+					// StackMapIndex and every other table: the body carries the
+					// value of the trapped pc.
 					appendStaged(tEnd, valAt, sourceTrampBody)
 				}
 				if valAfter != valAt {
@@ -800,6 +751,78 @@ func readPclnBytes(datap *moduledata, offset uint32, table int, mapping []PCMapE
 		}
 	}
 	return encoded
+}
+
+// trampolinePCValues returns the pcdata values used when a trampoline is
+// spliced into a rewritten pcdata table. entries are (end offset, value) pairs
+// in shadow coordinates: entries[j] covers [entries[j-1].Offset, entries[j].Offset).
+//
+//   - valBefore: value of the range containing tStart-1. The code in front of
+//     the trampoline keeps it.
+//   - valAt: value of the range containing the trapped instruction. The
+//     trampoline body must carry it (stack map, spdelta, ...). Trampolines are
+//     emitted directly in front of the instruction they trap and the pc mapping
+//     moves that instruction past them, so when the trapped pc starts a new
+//     range (e.g. the first instruction after a call) the range boundary lands
+//     after the whole trampoline chain, not at tStart. Using valBefore there
+//     gave the trampoline's call return PC the PREVIOUS range's StackMapIndex:
+//     a GC pointer map that omits slots live at the trapped pc, so a GC cycle
+//     running while the goroutine is inside trap.Handler freed still-referenced
+//     objects ("found pointer to free object").
+//   - valAfter: value for the byte after tEnd (equal to valAt inside a chain).
+//
+// chainEnd is the end of the run of back-to-back trampolines that starts at
+// this one. entries must not be empty; with no entries every value is -1, the
+// "no pcdata" marker.
+func trampolinePCValues(entries []PCDataEntry, mapping []PCMapEntry, tStart, tEnd, chainEnd uintptr) (valBefore, valAt, valAfter int32) {
+	valBefore = -1
+	if len(entries) > 0 {
+		// Past the last range boundary the last range's value still applies.
+		valBefore = entries[len(entries)-1].Value
+	}
+	for j := range entries {
+		if entries[j].Offset >= tStart {
+			valBefore = entries[j].Value
+			break
+		}
+	}
+
+	// The trapped instruction is the first mapped original instruction at or
+	// after the end of the chain.
+	trappedAt := chainEnd
+	foundTrapped := false
+	for _, m := range mapping {
+		off := uintptr(m.New)
+		if off < chainEnd {
+			continue
+		}
+		if !foundTrapped || off < trappedAt {
+			trappedAt = off
+			foundTrapped = true
+		}
+	}
+
+	valAt = valBefore
+	if len(entries) > 0 {
+		valAt = entries[len(entries)-1].Value
+	}
+	for j := range entries {
+		if entries[j].Offset > trappedAt {
+			valAt = entries[j].Value
+			break
+		}
+	}
+
+	valAfter = valAt
+	if tEnd >= chainEnd {
+		for j := range entries {
+			if entries[j].Offset > tEnd {
+				valAfter = entries[j].Value
+				break
+			}
+		}
+	}
+	return valBefore, valAt, valAfter
 }
 
 func rebuildPCSPForTrampoline(newEntry uintptr, tramp TrampolineInfo, startValue int32, endValue int32) ([]PCDataEntry, bool) {

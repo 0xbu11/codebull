@@ -37,7 +37,11 @@ func TestDurationTrapStackMap(t *testing.T) {
 	}
 	rootDir, _ := os.Getwd()
 	for !containsGoMod(rootDir) {
-		rootDir = filepath.Dir(rootDir)
+		parent := filepath.Dir(rootDir)
+		if parent == rootDir {
+			t.Fatal("go.mod not found above the test directory")
+		}
+		rootDir = parent
 	}
 	src := filepath.Join(rootDir, "test", "e2e", "fixtures", "duration_trapmap", "main.go")
 	entry := findLineContaining(t, src, "// dur-entry")
