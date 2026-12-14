@@ -278,6 +278,34 @@ func buildStackFrame(pc uint64, callSite bool) StackFrame {
 	return frame
 }
 
+
+
+
+
+
+func SymbolizePCs(pcs []uint64) []StackFrame {
+	if len(pcs) == 0 {
+		return nil
+	}
+	frames := make([]StackFrame, 0, len(pcs))
+	for i, pc := range pcs {
+
+
+		look := pc
+		if i > 0 && look > 0 {
+			look--
+		}
+		if orig := module.GetOriginalPC(uintptr(look)); orig != 0 {
+			look = uint64(orig)
+		}
+		if i > 0 {
+			look++
+		}
+		frames = append(frames, buildStackFrame(look, i > 0))
+	}
+	return frames
+}
+
 func unwindCallerPC(bp, cfa uint64) uint64 {
 	if bp != 0 {
 		if pc := readMemory(uintptr(bp + 8)); pc != 0 {

@@ -68,7 +68,7 @@ func recordEntry(key uint64, now int64) {
 	cDroppedEntries.Add(1)
 }
 
-func recordExit(meta *PointMeta, key uint64, gid, now int64) {
+func recordExit(meta *PointMeta, key uint64, gid, now int64, bp, sp, stackHi uint64) {
 	shardIdx, base := slotIndex(key)
 	sh := &table[shardIdx]
 	for i := uint64(0); i < probeWindow; i++ {
@@ -84,8 +84,11 @@ func recordExit(meta *PointMeta, key uint64, gid, now int64) {
 			cUnmatchedExits.Add(1)
 			return
 		}
+
+
+		durationNs := now - t0
 		cCompleted.Add(1)
-		emitSample(meta, gid, now-t0)
+		emitSample(meta, gid, durationNs, bp, sp, stackHi)
 		return
 	}
 

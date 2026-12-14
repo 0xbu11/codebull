@@ -91,7 +91,7 @@ type Server struct {
 	removePointByFunctionFn func(functionName string, line int) error
 	removePointByAddressFn  func(functionName string, addr uint64) error
 	listVariablesFn         func(functionName string, line int, layer int) ([]variable.VariableDTO, error)
-	createDurationPointFn   func(fileName, functionName string, line, endLine int, ratelimitCfg *ratelimit.Config) error
+	createDurationPointFn   func(fileName, functionName string, line, endLine int, opts instrument.DurationOptions) error
 	removeDurationPointFn   func(functionName string, line, endLine int) error
 
 	globalMonitor *GlobalMonitorManager
@@ -137,17 +137,26 @@ func NewServer(manager *instrument.Manager) *Server {
 
 
 	duration.SetOnSample(func(sm duration.Sample) {
-		s.Broadcast(harvest.ReportData{
-			FunctionName: sm.FunctionName,
-			Line:         sm.EntryLine,
-			Variables: []harvest.VariableValue{
-				{Name: "__duration_ns", Value: strconv.FormatInt(sm.DurationNs, 10), Type: "int64"},
-				{Name: "__goid", Value: strconv.FormatInt(sm.Goid, 10), Type: "int64"},
-			},
-		})
+		s.Broadcast(durationReport(sm))
 	})
 
 	return s
+}
+
+
+
+
+
+func durationReport(sm duration.Sample) harvest.ReportData {
+	return harvest.ReportData{
+		FunctionName: sm.FunctionName,
+		Line:         sm.EntryLine,
+		Variables: []harvest.VariableValue{
+			{Name: "__duration_ns", Value: strconv.FormatInt(sm.DurationNs, 10), Type: "int64"},
+			{Name: "__goid", Value: strconv.FormatInt(sm.Goid, 10), Type: "int64"},
+		},
+		StackTrace: harvest.SymbolizePCs(sm.PCs()),
+	}
 }
 
 func parseVariableNames(values []string) []string {
@@ -253,14 +262,15 @@ func (s *Server) HandleTrace(w http.ResponseWriter, r *http.Request) {
 	endLine := 0
 	if raw := query.Get("end_line"); raw != "" {
 		parsed, err := strconv.Atoi(raw)
-		if err != nil || parsed <= 0 {
-			http.Error(w, "end_line must be a positive integer", http.StatusBadRequest)
+		if err != nil || parsed < 0 {
+
+			http.Error(w, "end_line must be a non-negative integer", http.StatusBadRequest)
 			return
 		}
 		endLine = parsed
 	}
 	if pointType == "duration" && (r.Method == "GET" || r.Method == "DELETE") {
-		s.handleDurationTrace(w, r, pattern, line, endLine)
+		s.handleDurationTrace(w, r, pattern, line, endLine, collectStacktrace)
 		return
 	}
 
@@ -326,25 +336,30 @@ func (s *Server) HandleTrace(w http.ResponseWriter, r *http.Request) {
 
 
 
-func (s *Server) handleDurationTrace(w http.ResponseWriter, r *http.Request, pattern string, line, endLine int) {
+
+
+
+func (s *Server) handleDurationTrace(w http.ResponseWriter, r *http.Request, pattern string, line, endLine int, collectStacktrace bool) {
+	span := fmt.Sprintf("%d-%d", line, endLine)
 	if endLine <= 0 {
-		http.Error(w, "end_line is required for type=duration", http.StatusBadRequest)
-		return
+		span = fmt.Sprintf("%d-<function exit>", line)
 	}
 
 	if r.Method == "GET" {
 		createDuration := s.createDurationPointFn
 		if createDuration == nil {
-			createDuration = s.manager.CreateDurationPoint
+			createDuration = func(fileName, functionName string, line, endLine int, opts instrument.DurationOptions) error {
+				return s.manager.CreateDurationPointWithOptions(fileName, functionName, line, endLine, opts)
+			}
 		}
-		if err := createDuration("", pattern, line, endLine, nil); err != nil {
+		if err := createDuration("", pattern, line, endLine, instrument.DurationOptions{CollectStacktrace: collectStacktrace}); err != nil {
 			code, status := classifyError(err)
 			writeJSONError(w, status, code, fmt.Sprintf("failed to register duration trace: %v", err))
-			debugflag.Printf("Failed to register duration trace %s:%d-%d: %v", pattern, line, endLine, err)
+			debugflag.Printf("Failed to register duration trace %s:%s: %v", pattern, span, err)
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
-		debugflag.Printf("Registered duration trace: %s:%d-%d", pattern, line, endLine)
+		debugflag.Printf("Registered duration trace: %s:%s collect_stacktrace=%t", pattern, span, collectStacktrace)
 		return
 	}
 
@@ -358,7 +373,7 @@ func (s *Server) handleDurationTrace(w http.ResponseWriter, r *http.Request, pat
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
-	debugflag.Printf("Unregistered duration trace: %s:%d-%d", pattern, line, endLine)
+	debugflag.Printf("Unregistered duration trace: %s:%s", pattern, span)
 }
 
 

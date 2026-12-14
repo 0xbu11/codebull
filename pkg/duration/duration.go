@@ -25,6 +25,30 @@ const (
 const maxPairID = 1<<16 - 1
 
 
+
+
+
+
+
+
+
+
+type ExitSite struct {
+	PC       uint64
+	AtReturn bool
+}
+
+
+type Options struct {
+
+
+	CollectStacktrace bool
+
+
+	AutoExit bool
+}
+
+
 type PointMeta struct {
 	Role         Role
 	PairID       uint64
@@ -32,7 +56,15 @@ type PointMeta struct {
 	EntryLine    int
 	EndLine      int
 	EntryPC      uint64
-	ExitPC       uint64
+
+
+	ExitPC uint64
+
+	ExitPCs           []uint64
+	CollectStacktrace bool
+	AutoExit          bool
+
+	ExitAtReturn bool
 }
 
 var (
@@ -91,12 +123,45 @@ func lookupMap() map[uint64]PointMeta {
 }
 
 
+
 func Register(functionName string, entryPC, exitPC uint64, entryLine, endLine int) (uint64, error) {
+	return RegisterExits(functionName, entryPC, []ExitSite{{PC: exitPC}}, entryLine, endLine, Options{})
+}
+
+
+
+
+
+func RegisterMulti(functionName string, entryPC uint64, exitPCs []uint64, entryLine, endLine int) (uint64, error) {
+	sites := make([]ExitSite, len(exitPCs))
+	for i, pc := range exitPCs {
+		sites[i] = ExitSite{PC: pc}
+	}
+	return RegisterExits(functionName, entryPC, sites, entryLine, endLine, Options{})
+}
+
+
+
+
+
+func RegisterExits(functionName string, entryPC uint64, exits []ExitSite, entryLine, endLine int, opts Options) (uint64, error) {
 	if !hooksReady.Load() {
 		return 0, fmt.Errorf("duration instrumentation unavailable: goroutine id discovery failed or pkg/trap not linked")
 	}
-	if entryPC == 0 || exitPC == 0 || entryPC == exitPC {
-		return 0, fmt.Errorf("invalid duration pair: entry=0x%x exit=0x%x", entryPC, exitPC)
+	if entryPC == 0 || len(exits) == 0 {
+		return 0, fmt.Errorf("invalid duration pair: entry=0x%x exits=%d", entryPC, len(exits))
+	}
+	seen := make(map[uint64]struct{}, len(exits))
+	exitPCs := make([]uint64, 0, len(exits))
+	for _, ex := range exits {
+		if ex.PC == 0 || ex.PC == entryPC {
+			return 0, fmt.Errorf("invalid duration pair: entry=0x%x exit=0x%x", entryPC, ex.PC)
+		}
+		if _, dup := seen[ex.PC]; dup {
+			return 0, fmt.Errorf("duplicate exit PC 0x%x in duration pair", ex.PC)
+		}
+		seen[ex.PC] = struct{}{}
+		exitPCs = append(exitPCs, ex.PC)
 	}
 
 	regMu.Lock()
@@ -106,8 +171,10 @@ func Register(functionName string, entryPC, exitPC uint64, entryLine, endLine in
 	if meta, ok := cur[entryPC]; ok {
 		return 0, fmt.Errorf("PC 0x%x already registered for duration pair %d", entryPC, meta.PairID)
 	}
-	if meta, ok := cur[exitPC]; ok {
-		return 0, fmt.Errorf("PC 0x%x already registered for duration pair %d", exitPC, meta.PairID)
+	for _, pc := range exitPCs {
+		if meta, ok := cur[pc]; ok {
+			return 0, fmt.Errorf("PC 0x%x already registered for duration pair %d", pc, meta.PairID)
+		}
 	}
 	if nextPairID >= maxPairID {
 		return 0, fmt.Errorf("duration pair limit (%d) exhausted", maxPairID)
@@ -116,23 +183,30 @@ func Register(functionName string, entryPC, exitPC uint64, entryLine, endLine in
 	id := nextPairID
 
 	meta := PointMeta{
-		PairID:       id,
-		FunctionName: functionName,
-		EntryLine:    entryLine,
-		EndLine:      endLine,
-		EntryPC:      entryPC,
-		ExitPC:       exitPC,
+		PairID:            id,
+		FunctionName:      functionName,
+		EntryLine:         entryLine,
+		EndLine:           endLine,
+		EntryPC:           entryPC,
+		ExitPC:            exitPCs[0],
+		ExitPCs:           exitPCs,
+		CollectStacktrace: opts.CollectStacktrace,
+		AutoExit:          opts.AutoExit,
 	}
-	next := make(map[uint64]PointMeta, len(cur)+2)
+	next := make(map[uint64]PointMeta, len(cur)+1+len(exitPCs))
 	for k, v := range cur {
 		next[k] = v
 	}
 	entry := meta
 	entry.Role = RoleEntry
-	exit := meta
-	exit.Role = RoleExit
 	next[entryPC] = entry
-	next[exitPC] = exit
+	for _, ex := range exits {
+		exit := meta
+		exit.Role = RoleExit
+		exit.ExitPC = ex.PC
+		exit.ExitAtReturn = ex.AtReturn
+		next[ex.PC] = exit
+	}
 
 	lookupV.Store(next)
 	activeN.Add(1)
@@ -180,6 +254,15 @@ func ActivePairs() int { return int(activeN.Load()) }
 
 
 func HandleHit(pc uint64) bool {
+	return HandleHitStack(pc, 0, 0, 0)
+}
+
+
+
+
+
+
+func HandleHitStack(pc, bp, sp, stackHi uint64) bool {
 	if activeN.Load() == 0 {
 		return false
 	}
@@ -197,7 +280,7 @@ func HandleHit(pc uint64) bool {
 	if meta.Role == RoleEntry {
 		recordEntry(key, now)
 	} else {
-		recordExit(&meta, key, gid, now)
+		recordExit(&meta, key, gid, now, bp, sp, stackHi)
 	}
 	return true
 }

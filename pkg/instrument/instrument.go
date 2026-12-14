@@ -267,7 +267,8 @@ func (m *Manager) ListActive() []ActiveTrace {
 				}
 				out = append(out, ActiveTrace{
 					Pattern: name, Line: pt.Line, EndLine: endLine,
-					Types: append([]InstrumentType(nil), pt.Types...),
+					Types:             append([]InstrumentType(nil), pt.Types...),
+					CollectStacktrace: pt.CollectStacktrace,
 				})
 				continue
 			}

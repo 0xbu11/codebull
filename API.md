@@ -106,7 +106,7 @@ Registers a new instrumentation point at a specific function and line number.
   - To enable stack traces, add `collect_stacktrace=true`.
 
 ### 2b. Register Duration Trace
-Measures the wall-clock time of the section between two lines of a function on the same goroutine. Completed measurements are reported as regular `report` messages whose variables carry `__duration_ns` and `__goid`, so any consumer that computes statistics over numeric variables (min/max/avg/p50/p95/p99) works unchanged.
+Measures the wall-clock time of a section of a function on the same goroutine: either the explicit section between two lines (`end_line` given), or — with `end_line` omitted — from the entry line to **whichever return path the call takes** (function-level auto-exit, early returns included). Completed measurements are reported as regular `report` messages whose variables carry `__duration_ns` and `__goid`, so any consumer that computes statistics over numeric variables (min/max/avg/p50/p95/p99) works unchanged.
 
 - **URL**: `/trace`
 - **Method**: `GET`
@@ -116,16 +116,21 @@ Measures the wall-clock time of the section between two lines of a function on t
   | `pattern` | `string` | Yes | The fully qualified function name. |
   | `line` | `number` | Yes | Entry line of the measured section. |
   | `type` | `string` | Yes | Must be `duration`. |
-  | `end_line` | `number` | Yes | Exit line of the measured section. Must differ from `line`. |
+  | `end_line` | `number` | No | Exit line of the measured section. Must differ from `line`; must be a non-negative integer. `end_line=0` is equivalent to omitting it. **Omit it (or pass `0`) for function-level auto-exit**: the measurement ends at every return path of the function (each `RET`, and tail-call `JMP`s out of the function), so an early return completes the measurement instead of leaking a pending entry. |
+  | `collect_stacktrace` | `boolean` | No | Default `false`. When `true`, every completed measurement's `report` also carries `stacktrace` (the instrumented function first, then its callers), exactly like line/variable trace points. The stack is captured after the duration is fixed, so unwinding cost never enters `__duration_ns`. |
 
-- **Example**: `/trace?pattern=gorm.(*processor).Execute&line=82&type=duration&end_line=140`
+- **Examples**:
+  - Explicit section: `/trace?pattern=gorm.(*processor).Execute&line=82&type=duration&end_line=140`
+  - Function-level auto-exit with callers: `/trace?pattern=main.GetProduct&line=440&type=duration&collect_stacktrace=true`
 - **Response**: `{"status": "ok"}`
 - **Notes**:
-  - Both lines must be in the same function; entry and exit must execute on the same goroutine.
+  - With `end_line`, both lines must be in the same function; entry and exit must execute on the same goroutine.
+  - Auto-exit pairs are registered, listed (`/trace/list`: `line` = entry line, `end_line` omitted) and removed (`DELETE /trace?...&type=duration` without `end_line`) by the entry line alone. An explicit pair must be removed with its `end_line`.
+  - Auto-exit covers every `RET` and every direct tail-call `JMP` that leaves the function. Indirect jumps and jumps that stay inside the function are not exits. Paths that end in a panic or `runtime.Goexit` never reach a return, so they still fall back to the TTL below.
   - Wall time is measured: preemption, IO waits, and lock waits are included. Sections shorter than ~1µs are below the instrument's own overhead.
-  - If the exit line is skipped (early return, panic, `runtime.Goexit`), the pending entry is discarded after a TTL (default 60s, `EGO_SHADOW_DURATION_TTL` seconds) and counted in `evicted_entries`.
+  - If an explicit `end_line` is skipped (early return, panic, `runtime.Goexit`), or an auto-exit call ends in a panic/`Goexit`, the pending entry is discarded after a TTL (default 60s, `EGO_SHADOW_DURATION_TTL` seconds) and counted in `evicted_entries`.
   - If the goroutine loops back over the entry line before reaching `end_line`, the measurement restarts (counted in `reentered_pairs`).
-  - Raw samples are subject to the rate limiter (keyed by the exit PC); rate limiting bounds only the raw sample volume, never the counters.
+  - Raw samples are subject to the rate limiter (keyed by the entry PC, so all exits of a pair share one limiter); rate limiting bounds only the raw sample volume, never the counters.
   - `/health` reports `"duration_available": false` when the runtime's goroutine-id offset could not be discovered; duration registration fails in that case.
 
 - **Report Example**:
@@ -154,8 +159,8 @@ Removes an existing instrumentation point.
   | :--- | :--- | :--- | :--- |
   | `pattern` | `string` | Yes | The fully qualified function name. |
   | `line` | `number` | Yes | The line number to remove. |
-  | `type` | `string` | No | Pass `duration` (together with `end_line`) to remove a duration pair. Pending unmatched entries of the pair are discarded. |
-  | `end_line` | `number` | No | Required when `type=duration`. |
+  | `type` | `string` | No | Pass `duration` to remove a duration pair (with `end_line` for an explicit pair, without it for a function-level auto-exit pair). Pending unmatched entries of the pair are discarded. |
+  | `end_line` | `number` | No | With `type=duration`: the exit line of an explicit pair; omit for an auto-exit pair. |
 
 - **Response**:
   ```json
@@ -194,7 +199,7 @@ Checks whether a specific instrumentation point is currently active.
   - `variable_names` is new in this release.
   - `variable_names` reflects the current active variable filter for that trace point.
   - `collect_stacktrace` reports whether stack unwinding is enabled for that trace point.
-  - For duration points (`types: ["Duration"]`, queried by the entry line) the response additionally carries `end_line` and a `duration` block:
+  - For duration points (`types: ["Duration"]`, queried by the entry line) the response additionally carries `end_line` (omitted for function-level auto-exit pairs), `collect_stacktrace` as registered, and a `duration` block:
     ```json
     {
       "end_line": 140,
@@ -245,7 +250,7 @@ Authoritative list of everything currently instrumented: line/variable trace poi
 
 Notes:
 - `traces` and `global_monitors` are always JSON arrays (`[]` when empty, never `null`); `variable_names` is likewise always an array.
-- A duration pair is listed once: `line` = entry line, `end_line` = exit line, `types: ["Duration"]`. For non-duration points `end_line` is omitted.
+- A duration pair is listed once: `line` = entry line, `end_line` = exit line (omitted for a function-level auto-exit pair), `types: ["Duration"]`, `collect_stacktrace` as registered. For non-duration points `end_line` is omitted.
 - `pattern` is the function name as stored by the agent (the DWARF name; for packages other than `main` it carries the full import path).
 - `count == len(traces) + global_monitors_count`. `count == 0` guarantees no active line probes, no duration pairs and no global monitors.
 - Traces are sorted by `(pattern, line)`.

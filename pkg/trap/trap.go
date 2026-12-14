@@ -103,7 +103,13 @@ func Handler(regs *harvest.OnStackRegisters) {
 
 
 
-	if duration.HandleHit(regs.RIP) {
+
+
+
+
+
+	if duration.HandleHitStack(regs.RIP, regs.OldRBP,
+		uint64(uintptr(unsafe.Pointer(&regs.OldRBP)))+8, stackHi()) {
 		return
 	}
 
@@ -148,4 +154,17 @@ func enqueueCollect(regs *harvest.OnStackRegisters) {
 	case collectCh <- collectMessage{regs: snapshot, done: nil}:
 	default:
 	}
+}
+
+
+
+
+
+//go:nosplit
+func stackHi() uint64 {
+	gp := getg()
+	if gp == 0 {
+		return 0
+	}
+	return uint64(*(*uintptr)(unsafe.Pointer(gp + unsafe.Sizeof(uintptr(0)))))
 }
